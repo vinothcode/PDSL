@@ -75,7 +75,7 @@
     {
       "id": "EXECUTION_SEQUENCE",
       "topic": "Execution",
-      "status": "documented_not_coded",
+      "status": "partially_implemented_source_rules",
       "source_pages": "40",
       "rule": "4H trend/pricing and POI → 15M CHoCH and causative POI → 1M CHoCH and flip → execution → weak 15M target."
     },
@@ -120,6 +120,7 @@
     "Wick-only zone drawing is an explicit caller selection because the book gives no numeric wick/body comparison algorithm.",
     "Stage 4 adds explicit equal-high/low grouping, observed liquidity sweep recording, opposite-impulse confluence flag, 2–4 sweep observation note, and inducement state assessment. Equal-level tolerance, wick/close sweep mechanics, swing detection and inducement discovery remain caller-supplied because the book does not specify algorithms.",
     "Stage 5 adds explicit protected/targeted swing classification and protected-point break checks: body close for 15M+ supported timeframes; wick for M1 and seconds. Swing discovery and repeated-sequence detection remain explicit inputs. M2–M14 are marked unspecified rather than guessed.",
-    "Stage 6 adds explicit S2D/D2S flip assessment and CHoCH component validation. A flip is not a standalone entry; pro-trend continuation context requires departure from a POI; countertrend requires CHoCH plus HTF POI. CHoCH requires liquidity sweep, opposite movement and POI at 15M or above. Automatic event discovery is not specified."
+    "Stage 6 adds explicit S2D/D2S flip assessment and CHoCH component validation. A flip is not a standalone entry; pro-trend continuation context requires departure from a POI; countertrend requires CHoCH plus HTF POI. CHoCH requires liquidity sweep, opposite movement and POI at 15M or above. Automatic event discovery is not specified.",
+    "Stage 7 adds a fail-closed validator for the bullish 4H→15M→1M worked example: 4H bullish trend and discount, 4H demand tap, 15M discount and CHoCH at 4H demand, causative 15M demand, 1M CHoCH and flip, weak 15M high target. Kill-zone is contextual, not a hard gate. Raw-chart event detection, bearish mirror, entry/SL/size remain unspecified."
   ]
 }
