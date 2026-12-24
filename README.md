@@ -75,3 +75,13 @@ Run with `streamlit run app.py`. Upload `templates/historical_trade_annotations.
 ## Stage 10 — Historical Chart Visualization and Trade Replay
 
 The Streamlit app now has a Historical Chart Replay tab. Upload OHLC candles (`timestamp,open,high,low,close`) and manually marked annotations using `templates/historical_chart_annotations.csv`. The replay displays each chart against its matching timeframe candles, with POI zones, structure/CHoCH/flip markers, entry, stop, target and management annotations. No events are auto-detected. See `docs/STAGE_10_HISTORICAL_CHART_REPLAY.md`.
+
+
+## Updated Stage 10 workspace (IST)
+Stage 10 is the primary Streamlit interface. It now provides a shared IST replay cursor for the uploaded 4H, 15M and 1M candle files and advances candle-by-candle using 1M timestamps. All charts and annotations are filtered to the same replay instant. Naive timestamps are interpreted as IST; timezone-aware timestamps are converted to Asia/Kolkata.
+
+Historical fill calculations use the explicit ledger template at templates/historical_execution_ledger.csv. Supply ENTRY/EXIT fill prices, direction, quantity and fees; partial exits are supported. The report calculates realized gross/net P&L, wins/losses, win rate, profit factor and drawdown. Use one instrument and one P&L currency per ledger. No fills, position sizes, fees, spread or slippage are inferred. This is not R-multiple or account-return reporting.
+
+New module: python/stage10_replay_engine.py. Tests: tests/test_stage10_replay_engine.py. Documentation: docs/STAGE_10_SYNCHRONIZED_REPLAY_AND_REPORTING.md.
+
+**Safety status:** automatic chart-event detection remains disabled. MT4 execution remains disabled. Stage 10 is a synchronized annotated replay and explicit-fill historical calculator, not a validated automated strategy. Run python -m unittest discover -s tests -v before relying on the code.
