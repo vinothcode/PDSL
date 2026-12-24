@@ -10,7 +10,11 @@ def load_rule_registry():
     return json.loads(RULES_PATH.read_text(encoding="utf-8"))
 
 def evaluate_setup(*args, **kwargs):
-    """Fail closed until each required book rule is implemented and validated."""
+    """Fail closed until each required book rule is implemented and validated.
+
+    This deliberately returns NO TRADE. It must not be replaced by inferred
+    indicators, generic SMC logic, or guessed thresholds.
+    """
     registry = load_rule_registry()
     pending = [r["id"] for r in registry["rules"] if r["status"] != "implemented_and_validated"]
     return {

@@ -1,8 +1,8 @@
 # Trading Bible — Precision Markets Method
 
-This repository is being rebuilt as a faithful software implementation of the user-supplied *The Trading Bible – Supply/Demand & Liquidity Concepts* by Precision Markets.
+A source-faithful software project based on the user-supplied *The Trading Bible – Supply/Demand & Liquidity Concepts* by Precision Markets.
 
-## Non-negotiable source policy
+## Non-negotiable rule
 The book is the sole authority for trading logic. No external indicators, concepts, thresholds, filters, or assumptions are added. If the book does not specify an algorithm, it is marked **UNSPECIFIED — DO NOT GUESS**.
 
 ## Current build
@@ -10,7 +10,7 @@ The book is the sole authority for trading logic. No external indicators, concep
 - `python/book_rules.json`: machine-readable rule register with page references and implementation status.
 - `python/trading_bible_engine.py`: fail-closed engine scaffold; returns `NO TRADE` until rules are implemented and validated.
 - `app.py`: Streamlit rule-register interface.
-- `mt4/Experts/TradingBible_Execution_EA.mq4`: disabled EA scaffold; no orders.
+- `mt4/Experts/`: reserved for the MT4 implementation after Python rules are verified.
 
 ## Run
 ```bash
@@ -18,8 +18,8 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Status
-This is the first source-specification build, not a completed trading system. It intentionally does not produce entries, stops, targets, position sizes, or live orders. Ambiguous or unspecified book details must not be invented.
+## Status and limitations
+This is the first source-specification build, not a completed trading system. It intentionally does not produce entries, stops, targets, position sizes, or live orders. The book leaves several algorithmic details unspecified; those must not be invented.
 
-## Future user additions
-Any separately requested constraint (for example, a minimum RR) must be labeled as a user addition and kept distinct from the book's rules.
+## User-added constraints
+No additional trading constraints have been activated in this source-only build. If the user later chooses a separate constraint (for example, a minimum RR), it must be labeled as a user addition and kept distinct from the book.

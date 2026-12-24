@@ -1,22 +1,112 @@
 {
-  "source": "The Trading Bible – Supply/Demand & Liquidity Concepts, Precision Markets (46-page user-supplied PDF)",
+  "source": "The Trading Bible \u2013 Supply/Demand & Liquidity Concepts, Precision Markets (46-page user-supplied PDF)",
   "policy": "Only source-derived rules may generate signals. Unspecified logic must not be guessed.",
   "rules": [
-    {"id":"FOUNDATIONS_PRICE_ACTION","topic":"Foundations","status":"documented_not_coded","source_pages":"2-6","rule":"Price action; inside bar is the only indicator mentioned; check high-impact news; account for spread; London/NY kill zones."},
-    {"id":"PREMIUM_DISCOUNT","topic":"Pricing","status":"documented_not_coded","source_pages":"7,20-24","rule":"Use 50% midpoint of relevant impulse; buys in discount and sells in premium."},
-    {"id":"STRUCTURE_BOS","topic":"Market structure","status":"documented_not_coded","source_pages":"11,19,36","rule":"HTF BOS by candle-body close; 1M and below wick breaks count; trend confirmation requires two highs or two lows."},
-    {"id":"TIMEFRAME_HIERARCHY","topic":"Market structure","status":"documented_not_coded","source_pages":"16-19","rule":"Daily overrides 4H; 4H overrides 15M; 1M is execution timeframe."},
-    {"id":"SUPPLY_DEMAND_POI","topic":"POI selection","status":"documented_not_coded","source_pages":"21,25-27,45","rule":"Last opposing candle before momentum; momentum required; best POIs create new structure; prefer unmitigated POIs; entry on mitigation."},
-    {"id":"LIQUIDITY_SWEEP","topic":"Liquidity","status":"documented_not_coded","source_pages":"31-32","rule":"Observe liquidity and equal highs/lows; sweep plus opposite impulse can support a setup with trend and other confluences."},
-    {"id":"INDUCEMENT","topic":"Inducement","status":"documented_not_coded","source_pages":"33-34,45","rule":"Inducement is liquidity dropped before POI; intact inducement strengthens POI; swept inducement/new extreme without POI touch weakens it."},
-    {"id":"PROTECTED_TARGETED","topic":"Swing points","status":"documented_not_coded","source_pages":"35-36","rule":"Classify strong/protected and weak/targeted highs/lows; orders from strong points, profits at weak points."},
-    {"id":"FLIP_ZONES","topic":"Flip zones","status":"documented_not_coded","source_pages":"37-38","rule":"S2D/D2S flip can be continuation; flip alone is insufficient; distinct from CHoCH."},
-    {"id":"CHOCH","topic":"CHoCH","status":"documented_not_coded","source_pages":"37-40","rule":"Liquidity sweep then opposite movement, paired with HTF POI; countertrend requires CHoCH plus HTF POI."},
-    {"id":"EXECUTION_SEQUENCE","topic":"Execution","status":"documented_not_coded","source_pages":"40","rule":"4H trend/pricing and POI → 15M CHoCH and causative POI → 1M CHoCH and flip → execution → weak 15M target."},
-    {"id":"TRADE_MANAGEMENT","topic":"Management","status":"documented_not_coded","source_pages":"39,42","rule":"Book's EURUSD-specific 2.5-pip / 4R example; opposing 1M supply/demand break for BE in the other case; partial exits."},
-    {"id":"REACTION_POINTS","topic":"Reaction points","status":"documented_not_coded","source_pages":"43-44","rule":"Aggressive V-shaped recovery and repeated failed reactions as described; numeric thresholds unspecified."},
-    {"id":"BOOK_CHECKLIST","topic":"Checklist","status":"documented_not_coded","source_pages":"45","rule":"Daily, 4H and 15M checklist; structure is king."},
-    {"id":"BACKTEST_SOP","topic":"Validation","status":"documented_not_coded","source_pages":"46","rule":"Backtest repeatedly; discipline, plan and SOP."}
+    {
+      "id": "FOUNDATIONS_PRICE_ACTION",
+      "topic": "Foundations",
+      "status": "documented_not_coded",
+      "source_pages": "2-6",
+      "rule": "Price action; inside bar is the only indicator mentioned; check high-impact news; account for spread; London/NY kill zones."
+    },
+    {
+      "id": "PREMIUM_DISCOUNT",
+      "topic": "Pricing",
+      "status": "documented_not_coded",
+      "source_pages": "7,20-24",
+      "rule": "Use 50% midpoint of relevant impulse; buys in discount and sells in premium."
+    },
+    {
+      "id": "STRUCTURE_BOS",
+      "topic": "Market structure",
+      "status": "documented_not_coded",
+      "source_pages": "11,19,36",
+      "rule": "HTF BOS by candle-body close; 1M and below wick breaks count; trend confirmation requires two highs or two lows."
+    },
+    {
+      "id": "TIMEFRAME_HIERARCHY",
+      "topic": "Market structure",
+      "status": "documented_not_coded",
+      "source_pages": "16-19",
+      "rule": "Daily overrides 4H; 4H overrides 15M; 1M is execution timeframe."
+    },
+    {
+      "id": "SUPPLY_DEMAND_POI",
+      "topic": "POI selection",
+      "status": "documented_not_coded",
+      "source_pages": "21,25-27,45",
+      "rule": "Last opposing candle before momentum; momentum required; best POIs create new structure; prefer unmitigated POIs; entry on mitigation."
+    },
+    {
+      "id": "LIQUIDITY_SWEEP",
+      "topic": "Liquidity",
+      "status": "documented_not_coded",
+      "source_pages": "31-32",
+      "rule": "Observe liquidity and equal highs/lows; sweep plus opposite impulse can support a setup with trend and other confluences."
+    },
+    {
+      "id": "INDUCEMENT",
+      "topic": "Inducement",
+      "status": "documented_not_coded",
+      "source_pages": "33-34,45",
+      "rule": "Inducement is liquidity dropped before POI; intact inducement strengthens POI; swept inducement/new extreme without POI touch weakens it."
+    },
+    {
+      "id": "PROTECTED_TARGETED",
+      "topic": "Swing points",
+      "status": "documented_not_coded",
+      "source_pages": "35-36",
+      "rule": "Classify strong/protected and weak/targeted highs/lows; orders from strong points, profits at weak points."
+    },
+    {
+      "id": "FLIP_ZONES",
+      "topic": "Flip zones",
+      "status": "documented_not_coded",
+      "source_pages": "37-38",
+      "rule": "S2D/D2S flip can be continuation; flip alone is insufficient; distinct from CHoCH."
+    },
+    {
+      "id": "CHOCH",
+      "topic": "CHoCH",
+      "status": "documented_not_coded",
+      "source_pages": "37-40",
+      "rule": "Liquidity sweep then opposite movement, paired with HTF POI; countertrend requires CHoCH plus HTF POI."
+    },
+    {
+      "id": "EXECUTION_SEQUENCE",
+      "topic": "Execution",
+      "status": "documented_not_coded",
+      "source_pages": "40",
+      "rule": "4H trend/pricing and POI \u2192 15M CHoCH and causative POI \u2192 1M CHoCH and flip \u2192 execution \u2192 weak 15M target."
+    },
+    {
+      "id": "TRADE_MANAGEMENT",
+      "topic": "Management",
+      "status": "documented_not_coded",
+      "source_pages": "39,42",
+      "rule": "Book's EURUSD-specific 2.5-pip / 4R example; opposing 1M supply/demand break for BE in the other case; partial exits."
+    },
+    {
+      "id": "REACTION_POINTS",
+      "topic": "Reaction points",
+      "status": "documented_not_coded",
+      "source_pages": "43-44",
+      "rule": "Aggressive V-shaped recovery and repeated failed reactions as described; numeric thresholds unspecified."
+    },
+    {
+      "id": "BOOK_CHECKLIST",
+      "topic": "Checklist",
+      "status": "documented_not_coded",
+      "source_pages": "45",
+      "rule": "Daily, 4H and 15M checklist; structure is king."
+    },
+    {
+      "id": "BACKTEST_SOP",
+      "topic": "Validation",
+      "status": "documented_not_coded",
+      "source_pages": "46",
+      "rule": "Backtest repeatedly; discipline, plan and SOP."
+    }
   ],
   "user_additions": [],
   "not_implemented_reason": "No automated signal is permitted until the source-derived rules are translated and validated. Ambiguous or unspecified algorithms remain disabled."

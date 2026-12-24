@@ -23,5 +23,5 @@ for topic in dict.fromkeys(r["topic"] for r in RULES["rules"]):
 st.subheader("Current decision gate")
 st.error("NO TRADE — the book's rules have not yet been fully implemented and validated. This is intentional; incomplete logic must not create a setup.")
 st.subheader("Unspecified by the book")
-st.write("See docs/BOOK_RULES.md for the complete list. These items must not be guessed or silently filled with general trading knowledge.")
+st.write("See `docs/BOOK_RULES.md` for the complete list. These items must not be guessed or silently filled with general trading knowledge.")
 st.caption("Source: The Trading Bible – Supply/Demand & Liquidity Concepts, Precision Markets. Page references are recorded in docs/BOOK_RULES.md.")

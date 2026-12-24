@@ -1,5 +1,6 @@
 // Trading Bible EA scaffold
-// No trading logic is enabled until book rules are implemented and validated.
+// No trading logic is enabled. The source-book rules must first be implemented
+// and validated in Python, then ported with parity tests.
 #property strict
 int OnInit()
 {
