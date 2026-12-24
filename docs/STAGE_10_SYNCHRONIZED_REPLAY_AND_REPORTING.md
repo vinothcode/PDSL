@@ -23,3 +23,8 @@ The application timezone is fixed IST. The book gives London time as UTC+1: Lond
 
 ## Validation boundary
 No automatic detection is enabled. MT4 execution remains disabled. Historical ledger reporting is not proof of strategy validity; verify data, annotations and costs and run the test suite before relying on results.
+
+## Yahoo Finance data source (application addition)
+Stage 10 can request EURUSD=X (EUR/USD) or GC=F (Gold futures) through yfinance. It requests 1-minute (7d), 15-minute (60d) and 1-hour (730d) candles, then derives 4-hour candles by resampling the 1-hour series. These are requested periods, not guarantees; Yahoo may restrict or omit intraday history. The common replay window is limited by the shortest interval, usually the 1-minute series. Timezone-aware timestamps are converted to IST.
+
+Yahoo candles are reference market data, not broker fills. Yahoo does not supply the user's actual broker spread, commissions, slippage, swap or contract specifications. Use actual broker records for cost-accurate performance reporting. This integration is a data-source feature, not a trading rule from the book. Manual broker CSV upload remains available, and annotations are optional; replay can begin with an empty annotation table.
