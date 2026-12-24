@@ -115,7 +115,11 @@
       "rule": "Stage 9 integrates manually annotated book facts with Stage 7 bullish sequence validation and Stage 8 management replay. It does not automatically detect raw-chart events or invent backtest performance metrics."
     }
   ],
-  "user_additions": [],
+  "user_additions": [
+    "Application timezone is Asia/Kolkata (IST, UTC+05:30). Naive CSV timestamps are interpreted as IST and timezone-aware timestamps are converted to IST. This is a software display/time-handling requirement, not a change to book trading rules.",
+    "Stage 10 is the primary Streamlit interface with a shared replay cursor for 4H, 15M and 1M charts and candle-by-candle navigation using uploaded 1M timestamps.",
+    "Historical P&L reporting uses only explicit user-supplied ENTRY/EXIT fills, quantities and fees. It does not infer trades, fills, sizing, costs or instrument multipliers."
+  ],
   "not_implemented_reason": "No automated signal is permitted until the source-derived rules are translated and validated. Ambiguous or unspecified algorithms remain disabled.",
   "implementation_notes": [
     "Stage 1 implements HTF body-close break checks, M1/seconds wick-break checks, confirmed-trend persistence until a qualifying HTF body-close break, and D1 > H4 > M15 context precedence.",
@@ -130,6 +134,12 @@
     "Stage 6 adds explicit S2D/D2S flip assessment and CHoCH component validation. A flip is not a standalone entry; pro-trend continuation context requires departure from a POI; countertrend requires CHoCH plus HTF POI. CHoCH requires liquidity sweep, opposite movement and POI at 15M or above. Automatic event discovery is not specified.",
     "Stage 7 adds a fail-closed validator for the bullish 4H→15M→1M worked example: 4H bullish trend and discount, 4H demand tap, 15M discount and CHoCH at 4H demand, causative 15M demand, 1M CHoCH and flip, weak 15M high target. Kill-zone is contextual, not a hard gate. Raw-chart event detection, bearish mirror, entry/SL/size remain unspecified.",
     "Stage 8 implements only the book's EURUSD management cases (<2.5 pips: 20% at 4R; >2.5 pips: breakeven after first opposing 1M supply/demand break), news risk-off choice and qualitative spread instructions. Exactly 2.5 pips and other instruments remain unspecified. Backtest is annotated replay only; no raw-candle event detection or performance assumptions.",
-    "Stage 9 is an annotation-driven historical chart audit. Daily/4H/15M and Stage 1-6 review flags are audit metadata; Stage 7 bullish sequence gates the management replay. No raw OHLC event discovery, bearish mirror, costs model, position sizing, or performance statistics are inferred."
-  ]
+    "Stage 9 is an annotation-driven historical chart audit. Daily/4H/15M and Stage 1-6 review flags are audit metadata; Stage 7 bullish sequence gates the management replay. No raw OHLC event discovery, bearish mirror, costs model, position sizing, or performance statistics are inferred.",
+    "Stage 10 synchronized replay uses a shared IST cursor across 4H, 15M and 1M; all future candles and annotations are hidden at the selected cursor. Events remain manually annotated.",
+    "Stage 10 historical execution ledger calculates P&L from explicit entry/exit fill rows, supplied quantities and fees; partial exits are supported. Performance metrics are not strategy validation.",
+    "The execution ledger report is intended for one instrument and one P&L currency per file. R-multiple and account-return metrics remain unavailable until risk sizing, starting equity and instrument contract details are specified."
+  ],
+  "automatic_detection_enabled": false,
+  "mt4_execution_enabled": false,
+  "application_timezone": "Asia/Kolkata"
 }
