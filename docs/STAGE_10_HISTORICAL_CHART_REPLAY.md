@@ -1,19 +1,25 @@
-# Stage 10 — Historical Chart Visualization and Trade Replay
+# Stage 10 — Historical Chart Visualization and Synchronized IST Replay
 
-## Purpose
-Display real historical OHLC candles with manually identified Trading Bible events so each trade can be visually audited across 4H, 15M and 1M.
+Stage 10 is the primary application workspace. The Streamlit interface uses one shared replay cursor across 4H, 15M and 1M charts. Candle-by-candle navigation advances through the uploaded 1M candle timestamps; all three charts and annotations are cut off at the same instant.
+
+## Timezone
+The application uses India Standard Time (IST, Asia/Kolkata, UTC+05:30). Naive CSV timestamps are interpreted as IST. Timezone-aware timestamps are converted to IST. Displayed cursor time and annotation exports are IST.
+
+The book's stated UTC+1 kill-zone times are shown as fixed IST conversions: London 07:00–10:00 UTC+1 becomes 11:30–14:30 IST; New York 13:00–16:00 UTC+1 becomes 17:30–20:30 IST. This is not daylight-saving conversion.
 
 ## Inputs
-1. Three separate candle CSV uploads: one each for 4H, 15M and 1M, each with timestamp, open, high, low, close. Each chart is plotted against its matching timeframe candles.
-2. Annotation CSV: trade_id, timeframe, timestamp, annotation_type, price, zone_low, zone_high, zone_start, zone_end, direction, label, notes.
+Upload three separate OHLC CSV files, each with timestamp, open, high, low, close, plus the manually marked annotation CSV. Supported annotations include BOS, CHoCH, flip, liquidity_sweep, inducement, supply_zone, demand_zone, POI, entry, exit, stop_loss, target, management_event, protected/targeted highs/lows, structure_level and premium_discount_midpoint.
 
-## Supported annotation types
-BOS, CHoCH, flip, liquidity_sweep, inducement, supply_zone, demand_zone, POI, entry, stop_loss, target, management_event, protected_high, protected_low, targeted_high, targeted_low, structure_level, premium_discount_midpoint.
+## No automatic detection
+All market events remain manually reviewed and annotated. The replay only visualizes supplied facts and hides future candles/events at the selected cursor. It does not infer BOS, CHoCH, POI, liquidity, inducement, entry or exit.
 
-Zones use zone_low/zone_high and optional zone_start/zone_end. Point events use timestamp and price. Annotations can be filtered by trade_id.
+## Historical execution and reporting
+The separate historical execution ledger accepts explicit ENTRY/EXIT fills, direction, fill price, quantity and fees. Partial exits are supported. Gross and net realized P&L, win/loss count, win rate, profit factor and drawdown are calculated from supplied ledger rows. Actual fill prices must reflect spread/slippage and fees must be supplied. No fill, quantity, cost or instrument multiplier is invented.
 
-## Visual outputs
-Separate 4H, 15M and 1M candlestick charts, POI/supply/demand rectangles, event markers, and entry/SL/target/management labels. The filtered annotation table can be downloaded.
+Run one instrument and one P&L currency per ledger. Reported P&L/drawdown are in supplied price-value units, not account percentage or R. Expectancy in R, annualized return and account return require risk size, starting equity and instrument contract/currency details that are not specified by the book and remain out of scope until explicitly defined.
 
-## Limitations
-The current interface accepts one candle CSV per replay session and plots that same candle series in each timeframe chart. For accurate multi-timeframe replay, upload candles in the desired timeframe and select the corresponding chart; this initial version does not resample OHLC or synchronize multiple source files. It does not detect or validate chart events, calculate fills, or infer outcomes. All annotations are user supplied. A management event is a visual note only and is not evidence that the event was correctly triggered.
+## Book management boundary
+The Stage 8 EURUSD <2.5-pip / >2.5-pip examples remain EURUSD-only. Exactly 2.5 pips and Gold/other instruments remain UNSPECIFIED — DO NOT GUESS. The execution ledger calculates only explicit fills; it does not decide when management triggers occur.
+
+## Execution safety
+Automatic detection remains disabled. MT4 execution remains disabled pending historical validation. The ledger report is a calculation of supplied historical fills, not proof that the strategy is profitable or validated.
