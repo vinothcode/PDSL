@@ -114,6 +114,59 @@ void DrawHLine(string name,double price,color clr,int style=STYLE_DOT)
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_STYLE,style);
 }
+void DrawMarker(string name,datetime when,double price,int arrowCode,color clr,string caption)
+{
+   if(!DrawObjects || when<=0 || price<=0) return;
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_ARROW,0,when,price);
+   else ObjectMove(0,name,0,when,price);
+   ObjectSetInteger(0,name,OBJPROP_ARROWCODE,arrowCode);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,2);
+   string txt=name+"_TXT";
+   if(ObjectFind(0,txt)<0) ObjectCreate(0,txt,OBJ_TEXT,0,when,price);
+   else ObjectMove(0,txt,0,when,price);
+   ObjectSetText(txt,caption,8,"Arial",clr);
+}
+void DrawDashboard()
+{
+   if(!DrawObjects) return;
+   string name=PREFIX+"DASHBOARD";
+   string trend=(StructureTrend(PERIOD_H4)==1?"BULLISH":
+                 StructureTrend(PERIOD_H4)==-1?"BEARISH":"UNCONFIRMED");
+   double hh,ph,ll,pl; int hs,ls;
+   string pricing="N/A";
+   if(GetTwoPivots(PERIOD_H4,true,hh,ph,hs) &&
+      GetTwoPivots(PERIOD_H4,false,ll,pl,ls))
+   {
+      double mid=(hh+ll)/2.0;
+      pricing=(iClose(Symbol(),PERIOD_H4,1)<mid?"DISCOUNT":
+               iClose(Symbol(),PERIOD_H4,1)>mid?"PREMIUM":"MIDPOINT");
+   }
+   string buyState=(g_m15SetupReady[0]?"CHoCH + POI READY":
+                    g_m15SweepPending[0]?"BUY SWEEP RECORDED":"WAITING");
+   string sellState=(g_m15SetupReady[1]?"CHoCH + POI READY":
+                     g_m15SweepPending[1]?"SELL SWEEP RECORDED":"WAITING");
+   string trade="NO OPEN TRADE";
+   for(int i=OrdersTotal()-1;i>=0;i--)
+      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES))
+         if(OrderSymbol()==Symbol() && OrderMagicNumber()==MagicNumber)
+         {trade=(OrderType()==OP_BUY?"BUY OPEN":"SELL OPEN");break;}
+   string panel="TRADING BIBLE | "+Symbol()+" | M1 EXECUTION\n"+
+      "H4 STRUCTURE: "+trend+"\n"+
+      "H4 PRICING: "+pricing+"\n"+
+      "M15 BUY: "+buyState+"\n"+
+      "M15 SELL: "+sellState+"\n"+
+      "TRADE: "+trade+"\n"+
+      "Sequence: Sweep -> later CHoCH -> POI -> M1 break/retest";
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_LABEL,0,0,0);
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,10);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,18);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
+   ObjectSetString(0,name,OBJPROP_FONT,"Arial");
+   ObjectSetString(0,name,OBJPROP_TEXT,panel);
+}
 void DrawZone(string name,double zlow,double zhigh,datetime ztime,bool valid,color clr)
 {
    if(!DrawObjects || !valid || zhigh<=zlow) return;
@@ -199,7 +252,7 @@ void ProcessM15Direction(int direction)
          g_m15SweepPending[idx]=true;
          g_m15SweepTime[idx]=closedBarTime;
          g_m15ChochLevel[idx]=(direction==1?sh:sl);
-         Diag(10);
+         Diag(10);\n         double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));\n         DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
       }
       else Diag(11);
       return; // Same-candle sweep + CHoCH is not accepted.
@@ -245,9 +298,9 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
    bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
                               iLow(Symbol(),PERIOD_M1,1)<sl);
    if(!breakOK){Diag(21);return(false);}
-   Diag(20);
+   Diag(20);\n   DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
    if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)){Diag(23);return(false);}
-   Diag(22);
+   Diag(22);\n   DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),direction==1?233:234,clrGold,"M1 POI RETEST");
    if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
       {Diag(25);return(false);}
    Diag(24);
