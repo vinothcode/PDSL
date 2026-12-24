@@ -20,6 +20,7 @@ input bool   EnableEURUSDManagement=true;
 input int    PartialClosePercent=20;
 input int    ManagementSlippage=30;
 input bool   EnableDiagnostics=true;     // logs rule pass/fail counts; does not alter entries
+input bool   DetailedM1Diagnostics=true; // logs exact M1 retest/overlap evidence; no trade-rule changes
 
 datetime g_lastM1=0;
 datetime g_lastSignal=0;
@@ -293,6 +294,45 @@ bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
    return(zhigh>zlow);
 }
 
+
+void LogM1RetestEvidence(int direction,double zlow,double zhigh)
+{
+   if(!EnableDiagnostics || !DetailedM1Diagnostics) return;
+   int overlapCount=0;
+   string overlaps="";
+   double scanLow=DBL_MAX,scanHigh=-DBL_MAX;
+   for(int sh=5;sh>=1;sh--)
+   {
+      double lo=iLow(Symbol(),PERIOD_M1,sh);
+      double hi=iHigh(Symbol(),PERIOD_M1,sh);
+      if(lo<scanLow) scanLow=lo;
+      if(hi>scanHigh) scanHigh=hi;
+      if(lo<=zhigh && hi>=zlow)
+      {
+         overlapCount++;
+         overlaps=overlaps+" [shift="+IntegerToString(sh)+
+            " time="+TimeToString(iTime(Symbol(),PERIOD_M1,sh),TIME_DATE|TIME_MINUTES)+
+            " O="+DoubleToString(iOpen(Symbol(),PERIOD_M1,sh),Digits)+
+            " H="+DoubleToString(hi,Digits)+
+            " L="+DoubleToString(lo,Digits)+
+            " C="+DoubleToString(iClose(Symbol(),PERIOD_M1,sh),Digits)+"]";
+      }
+   }
+   int idx=(direction==1?0:1);
+   Print("M1 RETEST DIAGNOSTIC | direction=",direction==1?"BUY":"SELL",
+      " | M15_POI_time=",TimeToString(g_m15ZoneTime[idx],TIME_DATE|TIME_MINUTES),
+      " | zoneLow=",DoubleToString(zlow,Digits),
+      " | zoneHigh=",DoubleToString(zhigh,Digits),
+      " | scanBars=5..1 | overlaps=",overlapCount,
+      " | scannedLow=",DoubleToString(scanLow,Digits),
+      " | scannedHigh=",DoubleToString(scanHigh,Digits),
+      " | latestClosedBarTime=",TimeToString(iTime(Symbol(),PERIOD_M1,1),TIME_DATE|TIME_MINUTES),
+      " | latestClosedLow=",DoubleToString(iLow(Symbol(),PERIOD_M1,1),Digits),
+      " | latestClosedHigh=",DoubleToString(iHigh(Symbol(),PERIOD_M1,1),Digits),
+      " | latestClosedOverlaps=",(iLow(Symbol(),PERIOD_M1,1)<=zhigh && iHigh(Symbol(),PERIOD_M1,1)>=zlow?"YES":"NO"),
+      overlaps);
+}
+
 bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
                 double &entry,double &stop,double &target)
 {
@@ -304,8 +344,14 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
    if(!breakOK){Diag(21);return(false);}
    Diag(20);
    DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
-   if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)){Diag(23);return(false);}
+   if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1))
+   {
+      Diag(23);
+      LogM1RetestEvidence(direction,zlow,zhigh);
+      return(false);
+   }
    Diag(22);
+   LogM1RetestEvidence(direction,zlow,zhigh);
    DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),direction==1?233:234,clrGold,"M1 POI RETEST");
    if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
       {Diag(25);return(false);}
