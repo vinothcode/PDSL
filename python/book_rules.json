@@ -40,14 +40,14 @@
     {
       "id": "LIQUIDITY_SWEEP",
       "topic": "Liquidity",
-      "status": "documented_not_coded",
+      "status": "partially_implemented_source_rules",
       "source_pages": "31-32",
       "rule": "Observe liquidity and equal highs/lows; sweep plus opposite impulse can support a setup with trend and other confluences."
     },
     {
       "id": "INDUCEMENT",
       "topic": "Inducement",
-      "status": "documented_not_coded",
+      "status": "partially_implemented_source_rules",
       "source_pages": "33-34,45",
       "rule": "Inducement is liquidity dropped before POI; intact inducement strengthens POI; swept inducement/new extreme without POI touch weakens it."
     },
@@ -117,6 +117,7 @@
     "Stage 2 adds a 0/50/100 impulse range and 50% midpoint classification. The impulse endpoints and structure-break confirmation must be supplied explicitly; no swing/impulse discovery is inferred.",
     "Premium/discount classification is context only and does not create an entry signal.",
     "Stage 3 adds book-defined supply/demand zone boundaries from the explicitly supplied candle immediately before momentum. Momentum, new-structure confirmation, inducement state and unmitigated state are caller-supplied; no detection thresholds or swing algorithm are invented.",
-    "Wick-only zone drawing is an explicit caller selection because the book gives no numeric wick/body comparison algorithm."
+    "Wick-only zone drawing is an explicit caller selection because the book gives no numeric wick/body comparison algorithm.",
+    "Stage 4 adds explicit equal-high/low grouping, observed liquidity sweep recording, opposite-impulse confluence flag, 2–4 sweep observation note, and inducement state assessment. Equal-level tolerance, wick/close sweep mechanics, swing detection and inducement discovery remain caller-supplied because the book does not specify algorithms."
   ]
 }
