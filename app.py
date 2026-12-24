@@ -19,7 +19,7 @@ tabs = st.tabs(["Stage 10 · Synchronized Replay", "Historical Performance", "St
 with tabs[0]:
     st.header("Stage 10 — Synchronized Historical Chart Replay")
     st.write("Upload separate 4H, 15M and 1M OHLC files. One shared cursor controls all charts. All timestamps are displayed in IST.")
-    st.caption("Naive timestamps in CSV are interpreted as IST. Timezone-aware timestamps are converted to IST.")
+    st.caption("Naive timestamps in CSV are interpreted as IST. Timezone-aware timestamps are converted to IST. Book kill zones displayed in IST: London 11:30–14:30; New York 17:30–20:30 (fixed conversion from the book’s UTC+1 times).")
     c4, c15, c1 = st.columns(3)
     with c4: file4 = st.file_uploader("4H candles CSV", type=["csv"], key="s10_4h")
     with c15: file15 = st.file_uploader("15M candles CSV", type=["csv"], key="s10_15m")
