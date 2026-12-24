@@ -24,7 +24,6 @@ datetime g_lastM1=0;
 datetime g_lastSignal=0;
 string   PREFIX="TB_";
 
-struct Zone { double low; double high; datetime time; bool valid; };
 
 bool NewM1Bar()
 {
@@ -90,37 +89,38 @@ void DrawHLine(string name,double price,color clr,int style=STYLE_DOT)
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_STYLE,style);
 }
-void DrawZone(string name,Zone &z,color clr)
+void DrawZone(string name,double zlow,double zhigh,datetime ztime,bool valid,color clr)
 {
-   if(!DrawObjects || !z.valid) return;
+   if(!DrawObjects || !valid || zhigh<=zlow) return;
    datetime t2=TimeCurrent()+PeriodSeconds(PERIOD_H4)*20;
-   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_RECTANGLE,0,z.time,z.high,t2,z.low);
-   else {ObjectMove(0,name,0,z.time,z.high);ObjectMove(0,name,1,t2,z.low);}
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_RECTANGLE,0,ztime,zhigh,t2,zlow);
+   else {ObjectMove(0,name,0,ztime,zhigh);ObjectMove(0,name,1,t2,zlow);}
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_BACK,true);
    ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
 }
-Zone FindLastOpposingZone(int tf,int direction,int maxBars)
+bool FindLastOpposingZone(int tf,int direction,int maxBars,
+                          double &zlow,double &zhigh,datetime &ztime)
 {
-   Zone z; z.valid=false; z.low=0; z.high=0; z.time=0;
-   // Last candle opposing the BOS direction, before the current closed impulse.
+   zlow=0; zhigh=0; ztime=0;
    for(int sh=2;sh<=maxBars;sh++)
    {
       double o=iOpen(Symbol(),tf,sh), c=iClose(Symbol(),tf,sh);
       if((direction==1 && c<o) || (direction==-1 && c>o))
       {
-         z.low=(direction==1?iLow(Symbol(),tf,sh):MathMin(o,c));
-         z.high=(direction==1?MathMax(o,c):iHigh(Symbol(),tf,sh));
-         z.time=iTime(Symbol(),tf,sh); z.valid=(z.high>z.low); return(z);
+         zlow=(direction==1?iLow(Symbol(),tf,sh):MathMin(o,c));
+         zhigh=(direction==1?MathMax(o,c):iHigh(Symbol(),tf,sh));
+         ztime=iTime(Symbol(),tf,sh);
+         return(zhigh>zlow);
       }
    }
-   return(z);
+   return(false);
 }
-bool ZoneTouched(int tf,Zone &z,int fromShift,int toShift)
+bool ZoneTouched(int tf,double zlow,double zhigh,bool valid,int fromShift,int toShift)
 {
-   if(!z.valid) return(false);
+   if(!valid || zhigh<=zlow) return(false);
    for(int sh=fromShift;sh>=toShift;sh--)
-      if(iLow(Symbol(),tf,sh)<=z.high && iHigh(Symbol(),tf,sh)>=z.low) return(true);
+      if(iLow(Symbol(),tf,sh)<=zhigh && iHigh(Symbol(),tf,sh)>=zlow) return(true);
    return(false);
 }
 bool LiquiditySweep(int tf,int direction)
@@ -140,36 +140,34 @@ bool LiquiditySweep(int tf,int direction)
       return(iLow(Symbol(),tf,1)<level-tol && iClose(Symbol(),tf,1)>level);
    return(iHigh(Symbol(),tf,1)>level+tol && iClose(Symbol(),tf,1)<level);
 }
-bool M15Setup(int direction,Zone &causal)
+bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
 {
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M15,true,sh,ph,hs) ||
       !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)) return(false);
    if(!LiquiditySweep(PERIOD_M15,direction)) return(false);
-   // CHoCH: closed M15 candle body breaks the opposing confirmed swing.
    bool choch=(direction==1?iClose(Symbol(),PERIOD_M15,1)>sh:
                               iClose(Symbol(),PERIOD_M15,1)<sl);
    if(!choch) return(false);
-   causal=FindLastOpposingZone(PERIOD_M15,direction,35);
-   if(!causal.valid) return(false);
-   DrawZone(PREFIX+"M15_POI",causal,direction==1?clrDeepSkyBlue:clrTomato);
+   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zlow,zhigh,ztime)) return(false);
+   DrawZone(PREFIX+"M15_POI",zlow,zhigh,ztime,true,
+            direction==1?clrDeepSkyBlue:clrTomato);
    return(true);
 }
-bool M1Confirm(int direction,Zone &causal,double &entry,double &stop,double &target)
+bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
+                double &entry,double &stop,double &target)
 {
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
       !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)) return(false);
-   // Execution CHoCH: wick break on M1 is permitted by the book.
    bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
                               iLow(Symbol(),PERIOD_M1,1)<sl);
-   if(!breakOK || !ZoneTouched(PERIOD_M1,causal,5,1)) return(false);
-   // Retest/flip proxy: closed candle trades back into the causal POI after the break.
-   if(iLow(Symbol(),PERIOD_M1,1)>causal.high || iHigh(Symbol(),PERIOD_M1,1)<causal.low)
+   if(!breakOK || !ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)) return(false);
+   if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
       return(false);
    entry=(direction==1?Ask:Bid);
-   stop=(direction==1?causal.low-StopBufferPoints*Point:
-                       causal.high+StopBufferPoints*Point);
+   stop=(direction==1?zlow-StopBufferPoints*Point:
+                       zhigh+StopBufferPoints*Point);
    double weakHigh,prevHigh,weakLow,prevLow; int a,b;
    if(direction==1)
    {
@@ -193,15 +191,18 @@ bool BuildSignal(int direction,double &entry,double &sl,double &tp)
       !GetTwoPivots(PERIOD_H4,false,ll,pl,ls)) return(false);
    double mid=(hh+ll)/2.0;
    double price=iClose(Symbol(),PERIOD_H4,1);
-   if(direction==1 && price>=mid) return(false); // buy discount
-   if(direction==-1 && price<=mid) return(false); // sell premium
-   Zone h4=FindLastOpposingZone(PERIOD_H4,direction,45);
-   if(!h4.valid || !ZoneTouched(PERIOD_H4,h4,8,1)) return(false);
-   DrawZone(PREFIX+"H4_POI",h4,direction==1?clrDodgerBlue:clrIndianRed);
+   if(direction==1 && price>=mid) return(false);
+   if(direction==-1 && price<=mid) return(false);
+   double h4low,h4high; datetime h4time;
+   bool h4valid=FindLastOpposingZone(PERIOD_H4,direction,45,h4low,h4high,h4time);
+   if(!h4valid || !ZoneTouched(PERIOD_H4,h4low,h4high,h4valid,8,1)) return(false);
+   DrawZone(PREFIX+"H4_POI",h4low,h4high,h4time,h4valid,
+            direction==1?clrDodgerBlue:clrIndianRed);
    DrawHLine(PREFIX+"H4_MID",mid,clrGold,STYLE_DASH);
-   Zone m15;
-   if(!M15Setup(direction,m15)) return(false);
-   if(!M1Confirm(direction,m15,entry,sl,tp)) return(false);
+   double m15low,m15high; datetime m15time;
+   bool m15valid=M15Setup(direction,m15low,m15high,m15time);
+   if(!m15valid) return(false);
+   if(!M1Confirm(direction,m15low,m15high,m15valid,entry,sl,tp)) return(false);
    return(true);
 }
 void ManageOpenTrades()
