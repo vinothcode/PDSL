@@ -60,3 +60,8 @@ Stage 6 is implemented in `python/flip_choch.py`. It distinguishes S2D/D2S flips
 ## Stage 7 — Complete 4H → 15M → 1M Execution Sequence
 
 Stage 7 is implemented in \`python/execution_sequence.py\`. It validates the bullish worked example in order and returns NO TRADE if any required condition is missing. The target is the weak 15M high. Kill-zone presence is recorded as context, not a mandatory gate. Chart-event discovery, bearish mirror and execution sizing remain unspecified. Tests are in \`tests/test_execution_sequence.py\`.
+
+
+## Stage 8 — Trade Management and Annotated Backtesting
+
+Implemented in `python/trade_management.py`. The book's EURUSD management examples are preserved without generalizing to Gold or other instruments. Exactly 2.5 pips is unspecified. Backtest replay consumes reviewed annotations and blocks incomplete execution sequences; it does not detect trades from raw candles. See `docs/STAGE_8_TRADE_MANAGEMENT_BACKTEST.md`.
