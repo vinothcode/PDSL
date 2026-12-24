@@ -74,4 +74,4 @@ Run with `streamlit run app.py`. Upload `templates/historical_trade_annotations.
 
 ## Stage 10 — Historical Chart Visualization and Trade Replay
 
-The Streamlit app now has a Historical Chart Replay tab. Upload OHLC candles (`timestamp,open,high,low,close`) and manually marked annotations using `templates/historical_chart_annotations.csv`. The replay displays separate 4H, 15M and 1M candlestick charts with POI zones, structure/CHoCH/flip markers, entry, stop, target and management annotations. No events are auto-detected. See `docs/STAGE_10_HISTORICAL_CHART_REPLAY.md`.
+The Streamlit app now has a Historical Chart Replay tab. Upload OHLC candles (`timestamp,open,high,low,close`) and manually marked annotations using `templates/historical_chart_annotations.csv`. The replay displays each chart against its matching timeframe candles, with POI zones, structure/CHoCH/flip markers, entry, stop, target and management annotations. No events are auto-detected. See `docs/STAGE_10_HISTORICAL_CHART_REPLAY.md`.
