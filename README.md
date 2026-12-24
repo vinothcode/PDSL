@@ -50,3 +50,8 @@ Stage 4 is implemented in `python/liquidity_inducement.py`. It records equal hig
 ## Stage 5 — Protected and Targeted Highs/Lows
 
 Stage 5 is implemented in `python/protected_targeted.py`. It classifies protected/targeted highs and lows from explicitly supplied swing-sequence facts and checks protected breaks using the book's 15M+ body-close and M1-or-below wick rules. M2–M14 and automatic swing discovery remain unspecified. Tests are in `tests/test_protected_targeted.py`.
+
+
+## Stage 6 — Flip Zones and CHoCH
+
+Stage 6 is implemented in `python/flip_choch.py`. It distinguishes S2D/D2S flips from CHoCH, blocks standalone flip entries, and checks CHoCH components: liquidity sweep, opposite-direction movement, and a 15M-or-higher POI. Chart-event discovery remains explicit input. Tests are in `tests/test_flip_choch.py`.
