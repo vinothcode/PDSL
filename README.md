@@ -40,3 +40,8 @@ Stage 2 is implemented in `python/premium_discount.py`. It uses only the book's 
 ## Stage 3 — Supply, Demand and POI Selection
 
 Stage 3 is implemented in `python/supply_demand.py`. It draws demand and supply from the book's candle-before-momentum rules, validates the opposing candle direction, and labels a POI as best only when new structure and intact inducement are explicitly confirmed. Momentum/structure detection and mitigation status are not inferred. Tests are in `tests/test_supply_demand.py`.
+
+
+## Stage 4 — Liquidity and Inducement
+
+Stage 4 is implemented in `python/liquidity_inducement.py`. It records equal highs/lows, observed sweeps and opposite impulses, the book's 2–4 sweep observation, and inducement state. Approximate equality and chart-sequence facts must be explicitly marked; no detection threshold or candle sweep convention is invented. Tests are in `tests/test_liquidity_inducement.py`.
