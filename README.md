@@ -65,3 +65,8 @@ Stage 7 is implemented in \`python/execution_sequence.py\`. It validates the bul
 ## Stage 8 — Trade Management and Annotated Backtesting
 
 Implemented in `python/trade_management.py`. The book's EURUSD management examples are preserved without generalizing to Gold or other instruments. Exactly 2.5 pips is unspecified. Backtest replay consumes reviewed annotations and blocks incomplete execution sequences; it does not detect trades from raw candles. See `docs/STAGE_8_TRADE_MANAGEMENT_BACKTEST.md`.
+
+
+## Stage 9 — Integrated Historical Chart Analyzer
+
+Run with `streamlit run app.py`. Upload `templates/historical_trade_annotations.csv` after filling it from reviewed historical charts. The analyzer audits the Stage 7 bullish sequence, applies Stage 8 management only when the sequence is complete, and exports a trade-by-trade CSV. It is annotation-driven; raw-candle detection and performance metrics are not fabricated.
