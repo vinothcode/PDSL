@@ -1,0 +1,11 @@
+trade_id,timeframe,timestamp,annotation_type,price,zone_low,zone_high,zone_start,zone_end,direction,label,notes
+T001,4H,2026-01-05 08:00,demand_zone,,1.1000,1.1020,2026-01-05 08:00,2026-01-06 08:00,buy,4H Demand,Manually marked 4H demand POI
+T001,4H,2026-01-05 12:00,protected_low,1.0980,,,,,buy,Protected 4H Low,Manually identified protected low
+T001,15M,2026-01-05 13:15,choch,1.1030,,,,,buy,15M CHoCH,Manually identified CHoCH
+T001,15M,2026-01-05 13:15,demand_zone,,1.1020,1.1030,2026-01-05 13:15,2026-01-05 16:00,buy,15M Demand,Zone causing CHoCH
+T001,1M,2026-01-05 13:27,choch,1.1035,,,,,buy,1M CHoCH,Manually identified execution CHoCH
+T001,1M,2026-01-05 13:29,flip,1.1038,,,,,buy,1M Flip,Manually identified flip
+T001,1M,2026-01-05 13:30,entry,1.1040,,,,,buy,Entry,Historical entry
+T001,1M,2026-01-05 13:30,stop_loss,1.1010,,,,,buy,Stop Loss,Historical stop loss
+T001,15M,2026-01-05 15:00,target,1.1080,,,,,buy,Weak 15M High,Book target
+T001,1M,2026-01-05 14:30,management_event,1.1040,,,,,buy,Breakeven,Stop moved to entry after annotated event
