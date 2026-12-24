@@ -16,7 +16,7 @@ ANNOTATION_COLUMNS = {
 }
 POINT_TYPES = {
     "bos", "choch", "flip", "liquidity_sweep", "inducement",
-    "entry", "stop_loss", "target", "management_event",
+    "entry", "exit", "stop_loss", "target", "management_event",
     "protected_high", "protected_low", "targeted_high", "targeted_low",
 }
 ZONE_TYPES = {"supply_zone", "demand_zone", "poi"}
@@ -75,14 +75,14 @@ def build_replay_figure(candles: pd.DataFrame, annotations: pd.DataFrame,
     colors = {
         "bos": "#2563eb", "choch": "#7c3aed", "flip": "#a855f7",
         "liquidity_sweep": "#d97706", "inducement": "#0d9488",
-        "entry": "#16a34a", "stop_loss": "#dc2626", "target": "#0891b2",
+        "entry": "#16a34a", "exit": "#0f766e", "stop_loss": "#dc2626", "target": "#0891b2",
         "management_event": "#ca8a04", "protected_high": "#2563eb",
         "protected_low": "#2563eb", "targeted_high": "#64748b",
         "targeted_low": "#64748b", "supply_zone": "#ef4444",
         "demand_zone": "#22c55e", "poi": "#8b5cf6",
         "structure_level": "#64748b", "premium_discount_midpoint": "#a16207",
     }
-    symbols = {"entry":"triangle-up","stop_loss":"x","target":"star",
+    symbols = {"entry":"triangle-up","exit":"triangle-down","stop_loss":"x","target":"star",
                "choch":"diamond","flip":"square","liquidity_sweep":"circle",
                "management_event":"hexagon"}
     for _, row in a.iterrows():
