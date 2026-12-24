@@ -70,3 +70,8 @@ Implemented in `python/trade_management.py`. The book's EURUSD management exampl
 ## Stage 9 — Integrated Historical Chart Analyzer
 
 Run with `streamlit run app.py`. Upload `templates/historical_trade_annotations.csv` after filling it from reviewed historical charts. The analyzer audits the Stage 7 bullish sequence, applies Stage 8 management only when the sequence is complete, and exports a trade-by-trade CSV. It is annotation-driven; raw-candle detection and performance metrics are not fabricated.
+
+
+## Stage 10 — Historical Chart Visualization and Trade Replay
+
+The Streamlit app now has a Historical Chart Replay tab. Upload OHLC candles (`timestamp,open,high,low,close`) and manually marked annotations using `templates/historical_chart_annotations.csv`. The replay displays separate 4H, 15M and 1M candlestick charts with POI zones, structure/CHoCH/flip markers, entry, stop, target and management annotations. No events are auto-detected. See `docs/STAGE_10_HISTORICAL_CHART_REPLAY.md`.
