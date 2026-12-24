@@ -35,3 +35,8 @@ Run tests with `python -m unittest discover -s tests -v`.
 ## Stage 2 — Premium and Discount
 
 Stage 2 is implemented in `python/premium_discount.py`. It uses only the book's 0%/50%/100% pricing range and the 50% midpoint. Callers must mark the impulse start/end and confirm the structure break; no impulse-discovery rule is invented. The module classifies price as premium, equilibrium or discount and does not generate entries. Tests are in `tests/test_premium_discount.py`.
+
+
+## Stage 3 — Supply, Demand and POI Selection
+
+Stage 3 is implemented in `python/supply_demand.py`. It draws demand and supply from the book's candle-before-momentum rules, validates the opposing candle direction, and labels a POI as best only when new structure and intact inducement are explicitly confirmed. Momentum/structure detection and mitigation status are not inferred. Tests are in `tests/test_supply_demand.py`.
