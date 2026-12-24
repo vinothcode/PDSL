@@ -23,3 +23,10 @@ This is the first source-specification build, not a completed trading system. It
 
 ## User-added constraints
 No additional trading constraints have been activated in this source-only build. If the user later chooses a separate constraint (for example, a minimum RR), it must be labeled as a user addition and kept distinct from the book.
+
+
+## Stage 1 — Market structure
+
+Stage 1 source-derived primitives are in `python/market_structure.py`. It covers higher-timeframe body-close breaks, 1M/seconds wick breaks, persistence of confirmed trend until a qualifying HTF break, and Daily > 4H > 15M expectational-orderflow precedence. The two-high/two-low condition must be explicitly marked; no swing algorithm is invented. Tests are in `tests/test_market_structure.py`.
+
+Run tests with `python -m unittest discover -s tests -v`.
