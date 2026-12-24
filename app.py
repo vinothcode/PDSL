@@ -21,7 +21,7 @@ with tabs[0]:
     st.header("Stage 10 — Synchronized Historical Chart Replay")
     st.write("Download candles automatically from Yahoo Finance, or optionally upload your own OHLC files.")
     st.warning("Yahoo intraday history is limited and provider-controlled. The 1M interval limits the common replay window. 4H candles are derived from 1H data.")
-    asset_choice = st.selectbox("Yahoo instrument", ["EURUSD", "GOLD_FUTURES"] + FX_PAIRS, format_func=lambda x: "Gold futures (GC=F)" if x == "GOLD_FUTURES" else yahoo_instrument_label(x), key="s10_yahoo_pair")
+    asset_choice = st.selectbox("Yahoo instrument", ["GOLD_FUTURES"] + FX_PAIRS, format_func=lambda x: "Gold futures (GC=F)" if x == "GOLD_FUTURES" else yahoo_instrument_label(x), key="s10_yahoo_pair")
     custom_pair = st.text_input("Or enter another Yahoo FX pair (optional)", placeholder="e.g. EURUSD or USDINR", key="s10_custom_pair").strip().upper()
     asset = custom_pair if custom_pair else asset_choice
     if st.button("Download Yahoo candles and load replay", type="primary"):
