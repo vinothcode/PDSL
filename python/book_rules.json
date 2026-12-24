@@ -106,6 +106,13 @@
       "status": "documented_not_coded",
       "source_pages": "46",
       "rule": "Backtest repeatedly; discipline, plan and SOP."
+    },
+    {
+      "id": "INTEGRATED_HISTORICAL_ANALYZER",
+      "topic": "Historical analysis",
+      "status": "partially_implemented_source_rules",
+      "source_pages": "3-6,16-17,39-46",
+      "rule": "Stage 9 integrates manually annotated book facts with Stage 7 bullish sequence validation and Stage 8 management replay. It does not automatically detect raw-chart events or invent backtest performance metrics."
     }
   ],
   "user_additions": [],
@@ -122,6 +129,7 @@
     "Stage 5 adds explicit protected/targeted swing classification and protected-point break checks: body close for 15M+ supported timeframes; wick for M1 and seconds. Swing discovery and repeated-sequence detection remain explicit inputs. M2–M14 are marked unspecified rather than guessed.",
     "Stage 6 adds explicit S2D/D2S flip assessment and CHoCH component validation. A flip is not a standalone entry; pro-trend continuation context requires departure from a POI; countertrend requires CHoCH plus HTF POI. CHoCH requires liquidity sweep, opposite movement and POI at 15M or above. Automatic event discovery is not specified.",
     "Stage 7 adds a fail-closed validator for the bullish 4H→15M→1M worked example: 4H bullish trend and discount, 4H demand tap, 15M discount and CHoCH at 4H demand, causative 15M demand, 1M CHoCH and flip, weak 15M high target. Kill-zone is contextual, not a hard gate. Raw-chart event detection, bearish mirror, entry/SL/size remain unspecified.",
-    "Stage 8 implements only the book's EURUSD management cases (<2.5 pips: 20% at 4R; >2.5 pips: breakeven after first opposing 1M supply/demand break), news risk-off choice and qualitative spread instructions. Exactly 2.5 pips and other instruments remain unspecified. Backtest is annotated replay only; no raw-candle event detection or performance assumptions."
+    "Stage 8 implements only the book's EURUSD management cases (<2.5 pips: 20% at 4R; >2.5 pips: breakeven after first opposing 1M supply/demand break), news risk-off choice and qualitative spread instructions. Exactly 2.5 pips and other instruments remain unspecified. Backtest is annotated replay only; no raw-candle event detection or performance assumptions.",
+    "Stage 9 is an annotation-driven historical chart audit. Daily/4H/15M and Stage 1-6 review flags are audit metadata; Stage 7 bullish sequence gates the management replay. No raw OHLC event discovery, bearish mirror, costs model, position sizing, or performance statistics are inferred."
   ]
 }
