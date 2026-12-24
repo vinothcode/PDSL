@@ -55,3 +55,8 @@ Stage 5 is implemented in `python/protected_targeted.py`. It classifies protecte
 ## Stage 6 — Flip Zones and CHoCH
 
 Stage 6 is implemented in `python/flip_choch.py`. It distinguishes S2D/D2S flips from CHoCH, blocks standalone flip entries, and checks CHoCH components: liquidity sweep, opposite-direction movement, and a 15M-or-higher POI. Chart-event discovery remains explicit input. Tests are in `tests/test_flip_choch.py`.
+
+
+## Stage 7 — Complete 4H → 15M → 1M Execution Sequence
+
+Stage 7 is implemented in \`python/execution_sequence.py\`. It validates the bullish worked example in order and returns NO TRADE if any required condition is missing. The target is the weak 15M high. Kill-zone presence is recorded as context, not a mandatory gate. Chart-event discovery, bearish mirror and execution sizing remain unspecified. Tests are in \`tests/test_execution_sequence.py\`.
