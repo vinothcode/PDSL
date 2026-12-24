@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import pandas as pd
 import streamlit as st
-from python.yahoo_market_data import download_yahoo_timeframes, empty_annotations
+from python.yahoo_market_data import download_yahoo_timeframes, empty_annotations, FX_PAIRS, yahoo_instrument_label
 
 ROOT = Path(__file__).resolve().parent
 RULES = json.loads((ROOT / "python" / "book_rules.json").read_text(encoding="utf-8"))
@@ -21,7 +21,9 @@ with tabs[0]:
     st.header("Stage 10 — Synchronized Historical Chart Replay")
     st.write("Download candles automatically from Yahoo Finance, or optionally upload your own OHLC files.")
     st.warning("Yahoo intraday history is limited and provider-controlled. The 1M interval limits the common replay window. 4H candles are derived from 1H data.")
-    asset = st.selectbox("Yahoo instrument", ["EURUSD", "GOLD_FUTURES"], format_func=lambda x: "EUR/USD (EURUSD=X)" if x == "EURUSD" else "Gold futures (GC=F)")
+    asset_choice = st.selectbox("Yahoo instrument", ["EURUSD", "GOLD_FUTURES"] + FX_PAIRS, format_func=lambda x: "Gold futures (GC=F)" if x == "GOLD_FUTURES" else yahoo_instrument_label(x), key="s10_yahoo_pair")
+    custom_pair = st.text_input("Or enter another Yahoo FX pair (optional)", placeholder="e.g. EURUSD or USDINR", key="s10_custom_pair").strip().upper()
+    asset = custom_pair if custom_pair else asset_choice
     if st.button("Download Yahoo candles and load replay", type="primary"):
         try:
             with st.spinner("Downloading Yahoo candles..."):
@@ -126,7 +128,9 @@ with tabs[1]:
 with tabs[2]:
     st.header("Stage 9 — Yahoo Historical Chart Review and Analyzer")
     st.write("Use Yahoo Finance candles to review historical price action, then record the book-defined facts for Stage 9. Yahoo candles do not automatically establish BOS, POI, inducement, CHoCH, flip or entry conditions.")
-    s9_asset = st.selectbox("Stage 9 Yahoo instrument", ["EURUSD", "GOLD_FUTURES"], format_func=lambda x: "EUR/USD (EURUSD=X)" if x == "EURUSD" else "Gold futures (GC=F)", key="s9_asset")
+    s9_choice = st.selectbox("Stage 9 Yahoo instrument", ["EURUSD", "GOLD_FUTURES"] + FX_PAIRS, format_func=lambda x: "Gold futures (GC=F)" if x == "GOLD_FUTURES" else yahoo_instrument_label(x), key="s9_asset")
+    s9_custom_pair = st.text_input("Or enter another Yahoo FX pair (optional)", placeholder="e.g. EURUSD or USDINR", key="s9_custom_pair").strip().upper()
+    s9_asset = s9_custom_pair if s9_custom_pair else s9_choice
     if st.button("Download Yahoo history for Stage 9", key="s9_download"):
         try:
             with st.spinner("Downloading Yahoo historical candles..."):
