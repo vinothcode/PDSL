@@ -61,14 +61,14 @@
     {
       "id": "FLIP_ZONES",
       "topic": "Flip zones",
-      "status": "documented_not_coded",
+      "status": "partially_implemented_source_rules",
       "source_pages": "37-38",
       "rule": "S2D/D2S flip can be continuation; flip alone is insufficient; distinct from CHoCH."
     },
     {
       "id": "CHOCH",
       "topic": "CHoCH",
-      "status": "documented_not_coded",
+      "status": "partially_implemented_source_rules",
       "source_pages": "37-40",
       "rule": "Liquidity sweep then opposite movement, paired with HTF POI; countertrend requires CHoCH plus HTF POI."
     },
@@ -119,6 +119,7 @@
     "Stage 3 adds book-defined supply/demand zone boundaries from the explicitly supplied candle immediately before momentum. Momentum, new-structure confirmation, inducement state and unmitigated state are caller-supplied; no detection thresholds or swing algorithm are invented.",
     "Wick-only zone drawing is an explicit caller selection because the book gives no numeric wick/body comparison algorithm.",
     "Stage 4 adds explicit equal-high/low grouping, observed liquidity sweep recording, opposite-impulse confluence flag, 2–4 sweep observation note, and inducement state assessment. Equal-level tolerance, wick/close sweep mechanics, swing detection and inducement discovery remain caller-supplied because the book does not specify algorithms.",
-    "Stage 5 adds explicit protected/targeted swing classification and protected-point break checks: body close for 15M+ supported timeframes; wick for M1 and seconds. Swing discovery and repeated-sequence detection remain explicit inputs. M2–M14 are marked unspecified rather than guessed."
+    "Stage 5 adds explicit protected/targeted swing classification and protected-point break checks: body close for 15M+ supported timeframes; wick for M1 and seconds. Swing discovery and repeated-sequence detection remain explicit inputs. M2–M14 are marked unspecified rather than guessed.",
+    "Stage 6 adds explicit S2D/D2S flip assessment and CHoCH component validation. A flip is not a standalone entry; pro-trend continuation context requires departure from a POI; countertrend requires CHoCH plus HTF POI. CHoCH requires liquidity sweep, opposite movement and POI at 15M or above. Automatic event discovery is not specified."
   ]
 }
