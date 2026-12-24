@@ -4,7 +4,7 @@
 Display real historical OHLC candles with manually identified Trading Bible events so each trade can be visually audited across 4H, 15M and 1M.
 
 ## Inputs
-1. Candle CSV: timestamp, open, high, low, close. One uploaded file per replay timeframe is recommended; choose timeframe file data to view on the matching chart.
+1. Three separate candle CSV uploads: one each for 4H, 15M and 1M, each with timestamp, open, high, low, close. Each chart is plotted against its matching timeframe candles.
 2. Annotation CSV: trade_id, timeframe, timestamp, annotation_type, price, zone_low, zone_high, zone_start, zone_end, direction, label, notes.
 
 ## Supported annotation types
