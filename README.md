@@ -45,3 +45,8 @@ Stage 3 is implemented in `python/supply_demand.py`. It draws demand and supply 
 ## Stage 4 — Liquidity and Inducement
 
 Stage 4 is implemented in `python/liquidity_inducement.py`. It records equal highs/lows, observed sweeps and opposite impulses, the book's 2–4 sweep observation, and inducement state. Approximate equality and chart-sequence facts must be explicitly marked; no detection threshold or candle sweep convention is invented. Tests are in `tests/test_liquidity_inducement.py`.
+
+
+## Stage 5 — Protected and Targeted Highs/Lows
+
+Stage 5 is implemented in `python/protected_targeted.py`. It classifies protected/targeted highs and lows from explicitly supplied swing-sequence facts and checks protected breaks using the book's 15M+ body-close and M1-or-below wick rules. M2–M14 and automatic swing discovery remain unspecified. Tests are in `tests/test_protected_targeted.py`.
