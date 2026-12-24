@@ -14,7 +14,7 @@ BASE = {
     "fifteen_m_demand_causing_choch_identified":"true", "one_m_choch_completed":"true",
     "one_m_flip_confirmed":"true", "weak_fifteen_m_high_identified":"true",
     "weak_fifteen_m_high_price":"1.1050", "stop_loss_pips":"2.0", "achieved_r":"4.0",
-    "first_opposing_1m_zone_broken":"false", "sequence_complete":"true",
+    "first_opposing_1m_zone_broken":"false",
 }
 
 class HistoricalAnalyzerTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class HistoricalAnalyzerTests(unittest.TestCase):
         self.assertEqual(r["management_status"],"UNSPECIFIED — DO NOT GUESS")
 
     def test_incomplete_sequence_blocks_management(self):
-        row=dict(BASE,sequence_complete="false",one_m_flip_confirmed="false")
+        row=dict(BASE,one_m_flip_confirmed="false")
         r=analyze_annotated_trade(row)
         self.assertEqual(r["management_status"],"NOT EVALUATED")
 
