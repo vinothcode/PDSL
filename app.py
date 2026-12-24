@@ -16,29 +16,35 @@ st.markdown("**Source policy:** The book is the sole authority for trading logic
 tabs = st.tabs(["Historical Chart Replay", "Historical Analyzer", "Book Rule Register"])
 with tabs[0]:
     st.subheader("Stage 10 — Historical Chart Visualization and Trade Replay")
-    st.write("Upload actual OHLC candles and manually marked chart events. Each timeframe is displayed separately; the app does not detect events automatically.")
-    st.markdown("**OHLC CSV columns:** `timestamp,open,high,low,close`.")
-    st.markdown("**Annotation CSV columns:** `trade_id,timeframe,timestamp,annotation_type,price,zone_low,zone_high,zone_start,zone_end,direction,label,notes`.")
-    st.caption("Supported annotation types include BOS, CHoCH, flip, liquidity_sweep, inducement, supply_zone, demand_zone, POI, entry, stop_loss, target, management_event, protected/targeted highs/lows and structure_level.")
-    candle_file=st.file_uploader("Upload historical OHLC candles CSV",type=["csv"],key="stage10_candles")
-    annotation_file=st.file_uploader("Upload manually marked annotations CSV",type=["csv"],key="stage10_annotations")
-    if candle_file and annotation_file:
+    st.write("Upload separate historical OHLC files for each timeframe and one manually marked annotation file. The app does not infer chart events.")
+    st.markdown("**Each OHLC CSV:** timestamp, open, high, low, close.")
+    st.markdown("**Annotation CSV:** trade_id, timeframe, timestamp, annotation_type, price, zone_low, zone_high, zone_start, zone_end, direction, label, notes.")
+    st.caption("Types: BOS, CHoCH, flip, liquidity_sweep, inducement, supply_zone, demand_zone, POI, entry, stop_loss, target, management_event, protected/targeted highs/lows and structure_level.")
+    col4,col15,col1=st.columns(3)
+    with col4: file4=st.file_uploader("4H candles CSV",type=["csv"],key="stage10_4h")
+    with col15: file15=st.file_uploader("15M candles CSV",type=["csv"],key="stage10_15m")
+    with col1: file1=st.file_uploader("1M candles CSV",type=["csv"],key="stage10_1m")
+    annotation_file=st.file_uploader("Manually marked annotations CSV",type=["csv"],key="stage10_annotations")
+    if annotation_file and any([file4,file15,file1]):
         try:
-            from python.historical_chart_replay import load_candles, load_annotations, build_replay_figure, available_trade_ids
-            candles=load_candles(pd.read_csv(candle_file))
+            from python.historical_chart_replay import load_candles,load_annotations,build_replay_figure,available_trade_ids
             annotations=load_annotations(pd.read_csv(annotation_file))
+            files={"4H":file4,"15M":file15,"1M":file1}
+            candles_by_tf={tf:load_candles(pd.read_csv(f)) for tf,f in files.items() if f is not None}
             c1,c2,c3=st.columns(3)
-            c1.metric("Candles",len(candles))
-            c2.metric("Annotations",len(annotations))
-            c3.metric("Trades",len(available_trade_ids(annotations)))
+            c1.metric("Annotation rows",len(annotations))
+            c2.metric("Trades",len(available_trade_ids(annotations)))
+            c3.metric("Candle timeframes",len(candles_by_tf))
             trade_options=["ALL"]+available_trade_ids(annotations)
             selected_trade=st.selectbox("Select trade",trade_options)
             for timeframe in ["4H","15M","1M"]:
                 subset=annotations[annotations["timeframe"]==timeframe]
-                if subset.empty:
-                    st.info(f"No {timeframe} annotations supplied. Upload the relevant timeframe annotations to display them.")
+                if timeframe not in candles_by_tf:
+                    st.info(f"Upload the {timeframe} candle CSV to display this chart.")
+                elif subset.empty:
+                    st.info(f"No {timeframe} annotations supplied.")
                 else:
-                    st.plotly_chart(build_replay_figure(candles,annotations,timeframe,selected_trade),
+                    st.plotly_chart(build_replay_figure(candles_by_tf[timeframe],annotations,timeframe,selected_trade),
                                     use_container_width=True,key=f"replay_{timeframe}")
             st.subheader("Selected trade annotations")
             view=annotations if selected_trade=="ALL" else annotations[annotations["trade_id"].astype(str)==selected_trade]
@@ -48,8 +54,8 @@ with tabs[0]:
         except Exception as exc:
             st.error(f"Could not render replay: {exc}")
     else:
-        st.info("Upload both CSV files to begin chart replay.")
-    st.download_button("Download annotation example CSV", (ROOT/"templates"/"historical_chart_annotations.csv").read_bytes(),
+        st.info("Upload at least one timeframe's candles and the annotation CSV to begin replay.")
+    st.download_button("Download annotation example CSV",(ROOT/"templates"/"historical_chart_annotations.csv").read_bytes(),
                        file_name="historical_chart_annotations_example.csv",mime="text/csv")
 
 with tabs[1]:
