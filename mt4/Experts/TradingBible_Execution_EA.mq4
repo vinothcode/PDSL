@@ -19,10 +19,27 @@ input bool   DrawObjects=true;
 input bool   EnableEURUSDManagement=true;
 input int    PartialClosePercent=20;
 input int    ManagementSlippage=30;
+input bool   EnableDiagnostics=true;     // logs rule pass/fail counts; does not alter entries
 
 datetime g_lastM1=0;
 datetime g_lastSignal=0;
 string   PREFIX="TB_";
+int g_diag[18];
+string g_diagNames[18]={
+ "H4 trend pass","H4 trend fail","H4 premium/discount pass","H4 premium/discount fail",
+ "H4 POI found","H4 POI missing","H4 POI touch pass","H4 POI touch fail",
+ "M15 pivots pass","M15 pivots fail","M15 liquidity sweep pass","M15 liquidity sweep fail",
+ "M15 CHoCH pass","M15 CHoCH fail","M15 POI found","M15 POI missing",
+ "M1 confirmation pass","M1 confirmation fail"
+};
+void Diag(int id){if(EnableDiagnostics && id>=0 && id<18) g_diag[id]++;}
+void PrintDiagSummary()
+{
+   if(!EnableDiagnostics) return;
+   Print("===== TradingBible diagnostic summary: ",Symbol()," =====");
+   for(int i=0;i<18;i++) Print(g_diagNames[i]," = ",g_diag[i]);
+   Print("===== End TradingBible diagnostic summary =====");
+}
 
 
 bool NewM1Bar()
@@ -144,12 +161,16 @@ bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
 {
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M15,true,sh,ph,hs) ||
-      !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)) return(false);
-   if(!LiquiditySweep(PERIOD_M15,direction)) return(false);
+      !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)){Diag(9);return(false);}
+   Diag(8);
+   if(!LiquiditySweep(PERIOD_M15,direction)){Diag(11);return(false);}
+   Diag(10);
    bool choch=(direction==1?iClose(Symbol(),PERIOD_M15,1)>sh:
                               iClose(Symbol(),PERIOD_M15,1)<sl);
-   if(!choch) return(false);
-   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zlow,zhigh,ztime)) return(false);
+   if(!choch){Diag(13);return(false);}
+   Diag(12);
+   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zlow,zhigh,ztime)){Diag(15);return(false);}
+   Diag(14);
    DrawZone(PREFIX+"M15_POI",zlow,zhigh,ztime,true,
             direction==1?clrDeepSkyBlue:clrTomato);
    return(true);
@@ -159,7 +180,7 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
 {
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
-      !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)) return(false);
+      !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)){Diag(17);return(false);}
    bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
                               iLow(Symbol(),PERIOD_M1,1)<sl);
    if(!breakOK || !ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)) return(false);
@@ -181,21 +202,26 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
       target=weakLow;
       if(target>=entry || stop<=entry) return(false);
    }
+   Diag(16);
    return(true);
 }
 bool BuildSignal(int direction,double &entry,double &sl,double &tp)
 {
-   if(StructureTrend(PERIOD_H4)!=direction) return(false);
+   if(StructureTrend(PERIOD_H4)!=direction){Diag(1);return(false);}
+   Diag(0);
    double hh,ph,ll,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_H4,true,hh,ph,hs) ||
       !GetTwoPivots(PERIOD_H4,false,ll,pl,ls)) return(false);
    double mid=(hh+ll)/2.0;
    double price=iClose(Symbol(),PERIOD_H4,1);
-   if(direction==1 && price>=mid) return(false);
-   if(direction==-1 && price<=mid) return(false);
+   if((direction==1 && price>=mid) || (direction==-1 && price<=mid)){Diag(3);return(false);}
+   Diag(2);
    double h4low,h4high; datetime h4time;
    bool h4valid=FindLastOpposingZone(PERIOD_H4,direction,45,h4low,h4high,h4time);
-   if(!h4valid || !ZoneTouched(PERIOD_H4,h4low,h4high,h4valid,8,1)) return(false);
+   if(!h4valid){Diag(5);return(false);}
+   Diag(4);
+   if(!ZoneTouched(PERIOD_H4,h4low,h4high,h4valid,8,1)){Diag(7);return(false);}
+   Diag(6);
    DrawZone(PREFIX+"H4_POI",h4low,h4high,h4time,h4valid,
             direction==1?clrDodgerBlue:clrIndianRed);
    DrawHLine(PREFIX+"H4_MID",mid,clrGold,STYLE_DASH);
@@ -276,12 +302,17 @@ void TryEntry()
       return;
    }
 }
+void OnDeinit(const int reason)
+{
+   PrintDiagSummary();
+}
 int OnInit()
 {
    if(Period()!=PERIOD_M1)
       Print("NOTICE: Attach/run on M1. EA reads closed M1, M15 and H4 candles.");
    if(PivotDepth<1 || Lots<=0 || ScanBars<30) return(INIT_PARAMETERS_INCORRECT);
-   Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations.");
+   ArrayInitialize(g_diag,0);
+   Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations. Diagnostics=",EnableDiagnostics);
    return(INIT_SUCCEEDED);
 }
 void OnTick()
