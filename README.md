@@ -30,3 +30,8 @@ No additional trading constraints have been activated in this source-only build.
 Stage 1 source-derived primitives are in `python/market_structure.py`. It covers higher-timeframe body-close breaks, 1M/seconds wick breaks, persistence of confirmed trend until a qualifying HTF break, and Daily > 4H > 15M expectational-orderflow precedence. The two-high/two-low condition must be explicitly marked; no swing algorithm is invented. Tests are in `tests/test_market_structure.py`.
 
 Run tests with `python -m unittest discover -s tests -v`.
+
+
+## Stage 2 — Premium and Discount
+
+Stage 2 is implemented in `python/premium_discount.py`. It uses only the book's 0%/50%/100% pricing range and the 50% midpoint. Callers must mark the impulse start/end and confirm the structure break; no impulse-discovery rule is invented. The module classifies price as premium, equilibrium or discount and does not generate entries. Tests are in `tests/test_premium_discount.py`.
