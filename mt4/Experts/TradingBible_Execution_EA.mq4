@@ -23,7 +23,12 @@ input bool   EnableDiagnostics=true;     // logs rule pass/fail counts; does not
 
 datetime g_lastM1=0;
 datetime g_lastSignal=0;
+datetime g_lastM15Bar=0;
 string   PREFIX="TB_";
+bool g_m15SweepPending[2],g_m15SetupReady[2];
+datetime g_m15SweepTime[2],g_m15ReadyTime[2];
+double g_m15ChochLevel[2],g_m15ZoneLow[2],g_m15ZoneHigh[2];
+datetime g_m15ZoneTime[2];
 int g_diag[28];
 string g_diagNames[18]={
  "H4 trend pass","H4 trend fail","H4 premium/discount pass","H4 premium/discount fail",
@@ -160,24 +165,77 @@ bool LiquiditySweep(int tf,int direction)
       return(iLow(Symbol(),tf,1)<level-tol && iClose(Symbol(),tf,1)>level);
    return(iHigh(Symbol(),tf,1)>level+tol && iClose(Symbol(),tf,1)<level);
 }
-bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
+void ResetM15State(int idx)
 {
+   g_m15SweepPending[idx]=false; g_m15SetupReady[idx]=false;
+   g_m15SweepTime[idx]=0; g_m15ReadyTime[idx]=0; g_m15ChochLevel[idx]=0;
+   g_m15ZoneLow[idx]=0; g_m15ZoneHigh[idx]=0; g_m15ZoneTime[idx]=0;
+}
+void ProcessM15Direction(int direction)
+{
+   int idx=(direction==1?0:1);
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M15,true,sh,ph,hs) ||
-      !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)){Diag(9);return(false);}
+      !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)){Diag(9);return;}
    Diag(8);
-   if(!LiquiditySweep(PERIOD_M15,direction)){Diag(11);return(false);}
-   Diag(10);
-   bool choch=(direction==1?iClose(Symbol(),PERIOD_M15,1)>sh:
-                              iClose(Symbol(),PERIOD_M15,1)<sl);
-   if(!choch){Diag(13);return(false);}
+   datetime closedBarTime=iTime(Symbol(),PERIOD_M15,1);
+   if(closedBarTime<=0) return;
+   if(g_m15SweepPending[idx])
+   {
+      int age=iBarShift(Symbol(),PERIOD_M15,g_m15SweepTime[idx],true);
+      if(age<0 || age>8){g_m15SweepPending[idx]=false;g_m15SweepTime[idx]=0;}
+   }
+   if(g_m15SetupReady[idx])
+   {
+      int readyAge=iBarShift(Symbol(),PERIOD_M15,g_m15ReadyTime[idx],true);
+      if(readyAge<0 || readyAge>8) ResetM15State(idx);
+      else return;
+   }
+   // Stage 1: record a sweep and the swing level to be broken.
+   if(!g_m15SweepPending[idx])
+   {
+      if(LiquiditySweep(PERIOD_M15,direction))
+      {
+         g_m15SweepPending[idx]=true;
+         g_m15SweepTime[idx]=closedBarTime;
+         g_m15ChochLevel[idx]=(direction==1?sh:sl);
+         Diag(10);
+      }
+      else Diag(11);
+      return; // Same-candle sweep + CHoCH is not accepted.
+   }
+   // Stage 2: CHoCH must close beyond that level on a later M15 candle.
+   if(closedBarTime<=g_m15SweepTime[idx]) return;
+   bool choch=(direction==1?
+      iClose(Symbol(),PERIOD_M15,1)>g_m15ChochLevel[idx]:
+      iClose(Symbol(),PERIOD_M15,1)<g_m15ChochLevel[idx]);
+   if(!choch){Diag(13);return;}
    Diag(12);
-   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zlow,zhigh,ztime)){Diag(15);return(false);}
+   double zl,zh; datetime zt;
+   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zl,zh,zt))
+   {Diag(15);g_m15SweepPending[idx]=false;return;}
    Diag(14);
-   DrawZone(PREFIX+"M15_POI",zlow,zhigh,ztime,true,
-            direction==1?clrDeepSkyBlue:clrTomato);
-   return(true);
+   g_m15ZoneLow[idx]=zl; g_m15ZoneHigh[idx]=zh; g_m15ZoneTime[idx]=zt;
+   g_m15ReadyTime[idx]=closedBarTime; g_m15SetupReady[idx]=true;
+   g_m15SweepPending[idx]=false;
+   DrawZone(PREFIX+(direction==1?"M15_POI_BUY":"M15_POI_SELL"),
+      zl,zh,zt,true,direction==1?clrDeepSkyBlue:clrTomato);
 }
+void UpdateM15StatesOnNewBar()
+{
+   datetime currentBar=iTime(Symbol(),PERIOD_M15,0);
+   if(currentBar<=0 || currentBar==g_lastM15Bar) return;
+   g_lastM15Bar=currentBar;
+   ProcessM15Direction(1); ProcessM15Direction(-1);
+}
+bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
+{
+   int idx=(direction==1?0:1);
+   if(!g_m15SetupReady[idx]) return(false);
+   zlow=g_m15ZoneLow[idx]; zhigh=g_m15ZoneHigh[idx]; ztime=g_m15ZoneTime[idx];
+   return(zhigh>zlow);
+}
+
 bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
                 double &entry,double &stop,double &target)
 {
@@ -321,12 +379,16 @@ int OnInit()
       Print("NOTICE: Attach/run on M1. EA reads closed M1, M15 and H4 candles.");
    if(PivotDepth<1 || Lots<=0 || ScanBars<30) return(INIT_PARAMETERS_INCORRECT);
    ArrayInitialize(g_diag,0);
+   ArrayInitialize(g_m15SweepPending,false);
+   ArrayInitialize(g_m15SetupReady,false);
+   g_lastM15Bar=iTime(Symbol(),PERIOD_M15,0);
    Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations. Diagnostics=",EnableDiagnostics);
    return(INIT_SUCCEEDED);
 }
 void OnTick()
 {
    ManageOpenTrades();
+   UpdateM15StatesOnNewBar();
    if(NewM1Bar()) TryEntry();
 }
 //+------------------------------------------------------------------+
