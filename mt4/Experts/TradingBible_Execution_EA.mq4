@@ -30,7 +30,7 @@ datetime g_m15SweepTime[2],g_m15ReadyTime[2];
 double g_m15ChochLevel[2],g_m15ZoneLow[2],g_m15ZoneHigh[2];
 datetime g_m15ZoneTime[2];
 int g_diag[28];
-string g_diagNames[18]={
+string g_diagNames[28]={
  "H4 trend pass","H4 trend fail","H4 premium/discount pass","H4 premium/discount fail",
  "H4 POI found","H4 POI missing","H4 POI touch pass","H4 POI touch fail",
  "M15 pivots pass","M15 pivots fail","M15 liquidity sweep pass","M15 liquidity sweep fail",
@@ -255,7 +255,8 @@ void ProcessM15Direction(int direction)
          g_m15SweepTime[idx]=closedBarTime;
          g_m15ChochLevel[idx]=(direction==1?sh:sl);
          Diag(10);
-         double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));\n         DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
+         double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));
+         DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
       }
       else Diag(11);
       return; // Same-candle sweep + CHoCH is not accepted.
