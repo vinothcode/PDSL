@@ -90,7 +90,7 @@ void DrawHLine(string name,double price,color clr,int style=STYLE_DOT)
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_STYLE,style);
 }
-void DrawZone(string name,Zone z,color clr)
+void DrawZone(string name,Zone &z,color clr)
 {
    if(!DrawObjects || !z.valid) return;
    datetime t2=TimeCurrent()+PeriodSeconds(PERIOD_H4)*20;
@@ -116,7 +116,7 @@ Zone FindLastOpposingZone(int tf,int direction,int maxBars)
    }
    return(z);
 }
-bool ZoneTouched(int tf,Zone z,int fromShift,int toShift)
+bool ZoneTouched(int tf,Zone &z,int fromShift,int toShift)
 {
    if(!z.valid) return(false);
    for(int sh=fromShift;sh>=toShift;sh--)
@@ -155,7 +155,7 @@ bool M15Setup(int direction,Zone &causal)
    DrawZone(PREFIX+"M15_POI",causal,direction==1?clrDeepSkyBlue:clrTomato);
    return(true);
 }
-bool M1Confirm(int direction,Zone causal,double &entry,double &stop,double &target)
+bool M1Confirm(int direction,Zone &causal,double &entry,double &stop,double &target)
 {
    double sh,ph,sl,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
