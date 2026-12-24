@@ -27,6 +27,8 @@ datetime g_lastSignal=0;
 datetime g_lastM15Bar=0;
 string   PREFIX="TB_";
 bool g_m15SweepPending[2],g_m15SetupReady[2],g_m15SetupConsumed[2];
+bool g_m1BreakPending[2];
+datetime g_m1BreakTime[2];
 datetime g_m15SweepTime[2],g_m15ReadyTime[2];
 double g_m15ChochLevel[2],g_m15ZoneLow[2],g_m15ZoneHigh[2];
 datetime g_m15ZoneTime[2];
@@ -226,6 +228,7 @@ void ResetM15State(int idx)
    g_m15SweepPending[idx]=false; g_m15SetupReady[idx]=false; g_m15SetupConsumed[idx]=false;
    g_m15SweepTime[idx]=0; g_m15ReadyTime[idx]=0; g_m15ChochLevel[idx]=0;
    g_m15ZoneLow[idx]=0; g_m15ZoneHigh[idx]=0; g_m15ZoneTime[idx]=0;
+   g_m1BreakPending[idx]=false; g_m1BreakTime[idx]=0;
 }
 void ProcessM15Direction(int direction)
 {
@@ -289,7 +292,11 @@ void UpdateM15StatesOnNewBar()
 bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
 {
    int idx=(direction==1?0:1);
-   if(!g_m15SetupReady[idx] || g_m15SetupConsumed[idx]) return(false);
+   if(!g_m15SetupReady[idx] || g_m15SetupConsumed[idx])
+   {
+      g_m1BreakPending[idx]=false; g_m1BreakTime[idx]=0;
+      return(false);
+   }
    zlow=g_m15ZoneLow[idx]; zhigh=g_m15ZoneHigh[idx]; ztime=g_m15ZoneTime[idx];
    return(zhigh>zlow);
 }
@@ -336,26 +343,64 @@ void LogM1RetestEvidence(int direction,double zlow,double zhigh)
 bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
                 double &entry,double &stop,double &target)
 {
-   double sh,ph,sl,pl; int hs,ls;
-   if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
-      !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)){Diag(17);return(false);}
-   bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
-                              iLow(Symbol(),PERIOD_M1,1)<sl);
-   if(!breakOK){Diag(21);return(false);}
-   Diag(20);
-   DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
-   if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1))
+   int idx=(direction==1?0:1);
+   datetime closedM1Time=iTime(Symbol(),PERIOD_M1,1);
+   if(closedM1Time<=0) return(false);
+
+   // Stage 1: record a confirmed M1 structure break. The break candle
+   // cannot also count as the later POI retest.
+   if(!g_m1BreakPending[idx])
    {
-      Diag(23);
-      LogM1RetestEvidence(direction,zlow,zhigh);
+      double sh,ph,sl,pl; int hs,ls;
+      if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
+         !GetTwoPivots(PERIOD_M1,false,sl,pl,ls))
+      {Diag(17);return(false);}
+      bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
+                                 iLow(Symbol(),PERIOD_M1,1)<sl);
+      if(!breakOK){Diag(21);return(false);}
+      Diag(20);
+      g_m1BreakPending[idx]=true;
+      g_m1BreakTime[idx]=closedM1Time;
+      DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)closedM1Time),
+         closedM1Time,direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),
+         direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
+      Print("M1 BREAK RECORDED | direction=",direction==1?"BUY":"SELL",
+         " | breakTime=",TimeToString(closedM1Time,TIME_DATE|TIME_MINUTES),
+         " | M15_POI_time=",TimeToString(g_m15ZoneTime[idx],TIME_DATE|TIME_MINUTES),
+         " | zoneLow=",DoubleToString(zlow,Digits),
+         " | zoneHigh=",DoubleToString(zhigh,Digits),
+         " | waiting for a later closed M1 candle to retest");
       return(false);
    }
+
+   // Stage 2: only a candle that closed strictly after the break may retest.
+   if(closedM1Time<=g_m1BreakTime[idx]) return(false);
+   bool retest=(iLow(Symbol(),PERIOD_M1,1)<=zhigh &&
+                iHigh(Symbol(),PERIOD_M1,1)>=zlow);
+   if(!retest)
+   {
+      Diag(23);
+      if(EnableDiagnostics && DetailedM1Diagnostics)
+         Print("M1 RETEST WAIT | direction=",direction==1?"BUY":"SELL",
+            " | breakTime=",TimeToString(g_m1BreakTime[idx],TIME_DATE|TIME_MINUTES),
+            " | candleTime=",TimeToString(closedM1Time,TIME_DATE|TIME_MINUTES),
+            " | zoneLow=",DoubleToString(zlow,Digits),
+            " | zoneHigh=",DoubleToString(zhigh,Digits),
+            " | candleLow=",DoubleToString(iLow(Symbol(),PERIOD_M1,1),Digits),
+            " | candleHigh=",DoubleToString(iHigh(Symbol(),PERIOD_M1,1),Digits));
+      return(false);
+   }
+
    Diag(22);
-   LogM1RetestEvidence(direction,zlow,zhigh);
-   DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),direction==1?233:234,clrGold,"M1 POI RETEST");
-   if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
-      {Diag(25);return(false);}
    Diag(24);
+   LogM1RetestEvidence(direction,zlow,zhigh);
+   DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)closedM1Time),
+      closedM1Time,direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),
+      direction==1?233:234,clrGold,"M1 POI RETEST AFTER BREAK");
+   Print("M1 SEQUENTIAL RETEST CONFIRMED | direction=",direction==1?"BUY":"SELL",
+      " | breakTime=",TimeToString(g_m1BreakTime[idx],TIME_DATE|TIME_MINUTES),
+      " | retestTime=",TimeToString(closedM1Time,TIME_DATE|TIME_MINUTES));
+
    entry=(direction==1?Ask:Bid);
    stop=(direction==1?zlow-StopBufferPoints*Point:
                        zhigh+StopBufferPoints*Point);
@@ -501,6 +546,8 @@ void TryEntry()
       {
          g_lastSignal=sig;
          g_m15SetupConsumed[d==1?0:1]=true;
+         g_m1BreakPending[d==1?0:1]=false;
+         g_m1BreakTime[d==1?0:1]=0;
          DrawHLine(PREFIX+"ENTRY",e,clrAqua,STYLE_SOLID);
          DrawHLine(PREFIX+"SL",s,clrRed,STYLE_SOLID);
          DrawHLine(PREFIX+"TP",t,clrLime,STYLE_SOLID);
@@ -530,6 +577,8 @@ int OnInit()
    ArrayInitialize(g_m15SweepPending,false);
    ArrayInitialize(g_m15SetupReady,false);
    ArrayInitialize(g_m15SetupConsumed,false);
+   ArrayInitialize(g_m1BreakPending,false);
+   ArrayInitialize(g_m1BreakTime,0);
    g_lastM15Bar=iTime(Symbol(),PERIOD_M15,0);
    Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations. Diagnostics=",EnableDiagnostics);
    return(INIT_SUCCEEDED);
