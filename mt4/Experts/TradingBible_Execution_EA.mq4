@@ -206,22 +206,25 @@ bool ZoneTouched(int tf,double zlow,double zhigh,bool valid,int fromShift,int to
       if(iLow(Symbol(),tf,sh)<=zhigh && iHigh(Symbol(),tf,sh)>=zlow) return(true);
    return(false);
 }
-bool LiquiditySweep(int tf,int direction)
+bool LiquiditySweep(int tf,int direction,double &sweptLevel)
 {
-   // Mechanical interpretation: sweep recent equal/clustered swing level and close back inside.
-   double level=0; int count=0;
+   // Mechanical interpretation: use the older of the two recent confirmed swing points
+   // as the liquidity level. Return that exact level so the later CHoCH tests the
+   // same price that was swept (rather than a different, newer pivot).
+   sweptLevel=0;
+   int count=0;
    for(int sh=3;sh<MathMin(ScanBars,45);sh++)
    {
       if(direction==1 && PivotLow(tf,sh,PivotDepth))
-      { level=iLow(Symbol(),tf,sh); count++; if(count==2) break; }
+      { sweptLevel=iLow(Symbol(),tf,sh); count++; if(count==2) break; }
       if(direction==-1 && PivotHigh(tf,sh,PivotDepth))
-      { level=iHigh(Symbol(),tf,sh); count++; if(count==2) break; }
+      { sweptLevel=iHigh(Symbol(),tf,sh); count++; if(count==2) break; }
    }
-   if(count<2 || level<=0) return(false);
+   if(count<2 || sweptLevel<=0) return(false);
    double tol=2*Point;
    if(direction==1)
-      return(iLow(Symbol(),tf,1)<level-tol && iClose(Symbol(),tf,1)>level);
-   return(iHigh(Symbol(),tf,1)>level+tol && iClose(Symbol(),tf,1)<level);
+      return(iLow(Symbol(),tf,1)<sweptLevel-tol && iClose(Symbol(),tf,1)>sweptLevel);
+   return(iHigh(Symbol(),tf,1)>sweptLevel+tol && iClose(Symbol(),tf,1)<sweptLevel);
 }
 void ResetM15State(int idx)
 {
@@ -253,11 +256,12 @@ void ProcessM15Direction(int direction)
    // Stage 1: record a sweep and the swing level to be broken.
    if(!g_m15SweepPending[idx])
    {
-      if(LiquiditySweep(PERIOD_M15,direction))
+      double sweptLevel=0;
+      if(LiquiditySweep(PERIOD_M15,direction,sweptLevel))
       {
          g_m15SweepPending[idx]=true;
          g_m15SweepTime[idx]=closedBarTime;
-         g_m15ChochLevel[idx]=(direction==1?sh:sl);
+         g_m15ChochLevel[idx]=sweptLevel;
          Diag(10);
          double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));
          DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
