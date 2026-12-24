@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import pandas as pd
 import streamlit as st
+from python.yahoo_market_data import download_yahoo_timeframes, empty_annotations
 
 ROOT = Path(__file__).resolve().parent
 RULES = json.loads((ROOT / "python" / "book_rules.json").read_text(encoding="utf-8"))
@@ -18,23 +19,44 @@ tabs = st.tabs(["Stage 10 · Synchronized Replay", "Historical Performance", "St
 
 with tabs[0]:
     st.header("Stage 10 — Synchronized Historical Chart Replay")
-    st.write("Upload separate 4H, 15M and 1M OHLC files. One shared cursor controls all charts. All timestamps are displayed in IST.")
+    st.write("Download candles automatically from Yahoo Finance, or optionally upload your own OHLC files.")
+    st.warning("Yahoo intraday history is limited and provider-controlled. The 1M interval limits the common replay window. 4H candles are derived from 1H data.")
+    asset = st.selectbox("Yahoo instrument", ["EURUSD", "GOLD_FUTURES"], format_func=lambda x: "EUR/USD (EURUSD=X)" if x == "EURUSD" else "Gold futures (GC=F)")
+    if st.button("Download Yahoo candles and load replay", type="primary"):
+        try:
+            with st.spinner("Downloading Yahoo candles..."):
+                downloaded, details = download_yahoo_timeframes(asset)
+            st.session_state["s10_yahoo_candles"] = downloaded
+            st.session_state["s10_yahoo_info"] = details
+            st.success("Yahoo candles downloaded.")
+        except Exception as exc:
+            st.error(f"Yahoo download failed: {exc}")
+    if "s10_yahoo_candles" in st.session_state:
+        for tf, detail in st.session_state["s10_yahoo_info"].items():
+            st.write(f"- {tf}: {detail}")
+    st.divider()
+    st.write("Optional: upload your own 4H, 15M and 1M OHLC files.")
     st.caption("Naive timestamps in CSV are interpreted as IST. Timezone-aware timestamps are converted to IST. Book kill zones displayed in IST: London 11:30–14:30; New York 17:30–20:30 (fixed conversion from the book’s UTC+1 times).")
     c4, c15, c1 = st.columns(3)
     with c4: file4 = st.file_uploader("4H candles CSV", type=["csv"], key="s10_4h")
     with c15: file15 = st.file_uploader("15M candles CSV", type=["csv"], key="s10_15m")
     with c1: file1 = st.file_uploader("1M candles CSV", type=["csv"], key="s10_1m")
     annotation_file = st.file_uploader("Manually reviewed chart annotations CSV", type=["csv"], key="s10_annotations")
-    if all([file4, file15, file1, annotation_file]):
+    yahoo_ready = "s10_yahoo_candles" in st.session_state
+    upload_ready = all([file4, file15, file1])
+    if yahoo_ready or upload_ready:
         try:
             from python.historical_chart_replay import load_candles, load_annotations, build_replay_figure, available_trade_ids
             from python.stage10_replay_engine import normalize_candles_ist, normalize_annotations_ist, synchronized_snapshot
-            candles = {
-                "4H": normalize_candles_ist(load_candles(pd.read_csv(file4))),
-                "15M": normalize_candles_ist(load_candles(pd.read_csv(file15))),
-                "1M": normalize_candles_ist(load_candles(pd.read_csv(file1))),
-            }
-            annotations = normalize_annotations_ist(load_annotations(pd.read_csv(annotation_file)))
+            if yahoo_ready:
+                candles = {tf: normalize_candles_ist(load_candles(df)) for tf, df in st.session_state["s10_yahoo_candles"].items()}
+            else:
+                candles = {
+                    "4H": normalize_candles_ist(load_candles(pd.read_csv(file4))),
+                    "15M": normalize_candles_ist(load_candles(pd.read_csv(file15))),
+                    "1M": normalize_candles_ist(load_candles(pd.read_csv(file1))),
+                }
+            annotations = normalize_annotations_ist(load_annotations(pd.read_csv(annotation_file))) if annotation_file else normalize_annotations_ist(empty_annotations())
             min_time = max(df.timestamp.min() for df in candles.values())
             max_time = min(df.timestamp.max() for df in candles.values())
             one_minute = candles["1M"]
@@ -66,7 +88,7 @@ with tabs[0]:
         except Exception as exc:
             st.error(f"Replay could not be rendered: {exc}")
     else:
-        st.info("Upload all three timeframe candle files and the annotation file to enable synchronized replay.")
+        st.info("Download Yahoo candles above, or upload all three timeframe candle files. Annotation CSV is optional.")
     st.download_button("Download chart annotation template",
         (ROOT / "templates" / "historical_chart_annotations.csv").read_bytes(),
         "historical_chart_annotations.csv", "text/csv")
