@@ -23,7 +23,7 @@ REQUIRED_COLUMNS = (
     "fifteen_m_demand_causing_choch_identified", "one_m_choch_completed",
     "one_m_flip_confirmed", "weak_fifteen_m_high_identified",
     "weak_fifteen_m_high_price", "stop_loss_pips", "achieved_r",
-    "first_opposing_1m_zone_broken", "sequence_complete",
+    "first_opposing_1m_zone_broken",
 )
 BOOL_COLUMNS = {
     "daily_context_reviewed", "four_h_structure_reviewed",
