@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from pathlib import Path
 import tempfile
 import pandas as pd
@@ -9,85 +10,127 @@ RULES = json.loads((ROOT / "python" / "book_rules.json").read_text(encoding="utf
 
 st.set_page_config(page_title="Trading Bible | Precision Markets Method", layout="wide")
 st.title("Trading Bible")
-st.caption("Faithful software implementation of the user-supplied Precision Markets book")
-st.warning("Research / development build. Historical annotations only; no live signals or orders.")
-st.markdown("**Source policy:** The book is the sole authority for trading logic. Unspecified detection rules remain disabled.")
+st.caption("Stage 10 is the primary workspace | All application times: IST (Asia/Kolkata, UTC+05:30)")
+st.warning("Research / development only. No automatic chart-event detection, live signals or MT4 orders.")
+st.markdown("**Source policy:** The book is the sole authority for trading logic. Unspecified rules remain disabled.")
 
-tabs = st.tabs(["Historical Chart Replay", "Historical Analyzer", "Book Rule Register"])
+tabs = st.tabs(["Stage 10 · Synchronized Replay", "Historical Performance", "Stage 9 · Analyzer", "Book Rule Register"])
+
 with tabs[0]:
-    st.subheader("Stage 10 — Historical Chart Visualization and Trade Replay")
-    st.write("Upload separate historical OHLC files for each timeframe and one manually marked annotation file. The app does not infer chart events.")
-    st.markdown("**Each OHLC CSV:** timestamp, open, high, low, close.")
-    st.markdown("**Annotation CSV:** trade_id, timeframe, timestamp, annotation_type, price, zone_low, zone_high, zone_start, zone_end, direction, label, notes.")
-    st.caption("Types: BOS, CHoCH, flip, liquidity_sweep, inducement, supply_zone, demand_zone, POI, entry, stop_loss, target, management_event, protected/targeted highs/lows and structure_level.")
-    col4,col15,col1=st.columns(3)
-    with col4: file4=st.file_uploader("4H candles CSV",type=["csv"],key="stage10_4h")
-    with col15: file15=st.file_uploader("15M candles CSV",type=["csv"],key="stage10_15m")
-    with col1: file1=st.file_uploader("1M candles CSV",type=["csv"],key="stage10_1m")
-    annotation_file=st.file_uploader("Manually marked annotations CSV",type=["csv"],key="stage10_annotations")
-    if annotation_file and any([file4,file15,file1]):
+    st.header("Stage 10 — Synchronized Historical Chart Replay")
+    st.write("Upload separate 4H, 15M and 1M OHLC files. One shared cursor controls all charts. All timestamps are displayed in IST.")
+    st.caption("Naive timestamps in CSV are interpreted as IST. Timezone-aware timestamps are converted to IST.")
+    c4, c15, c1 = st.columns(3)
+    with c4: file4 = st.file_uploader("4H candles CSV", type=["csv"], key="s10_4h")
+    with c15: file15 = st.file_uploader("15M candles CSV", type=["csv"], key="s10_15m")
+    with c1: file1 = st.file_uploader("1M candles CSV", type=["csv"], key="s10_1m")
+    annotation_file = st.file_uploader("Manually reviewed chart annotations CSV", type=["csv"], key="s10_annotations")
+    if all([file4, file15, file1, annotation_file]):
         try:
-            from python.historical_chart_replay import load_candles,load_annotations,build_replay_figure,available_trade_ids
-            annotations=load_annotations(pd.read_csv(annotation_file))
-            files={"4H":file4,"15M":file15,"1M":file1}
-            candles_by_tf={tf:load_candles(pd.read_csv(f)) for tf,f in files.items() if f is not None}
-            c1,c2,c3=st.columns(3)
-            c1.metric("Annotation rows",len(annotations))
-            c2.metric("Trades",len(available_trade_ids(annotations)))
-            c3.metric("Candle timeframes",len(candles_by_tf))
-            trade_options=["ALL"]+available_trade_ids(annotations)
-            selected_trade=st.selectbox("Select trade",trade_options)
-            for timeframe in ["4H","15M","1M"]:
-                subset=annotations[annotations["timeframe"]==timeframe]
-                if timeframe not in candles_by_tf:
-                    st.info(f"Upload the {timeframe} candle CSV to display this chart.")
-                elif subset.empty:
-                    st.info(f"No {timeframe} annotations supplied.")
-                else:
-                    st.plotly_chart(build_replay_figure(candles_by_tf[timeframe],annotations,timeframe,selected_trade),
-                                    use_container_width=True,key=f"replay_{timeframe}")
-            st.subheader("Selected trade annotations")
-            view=annotations if selected_trade=="ALL" else annotations[annotations["trade_id"].astype(str)==selected_trade]
-            st.dataframe(view.sort_values(["timeframe","timestamp"]),use_container_width=True)
-            st.download_button("Download filtered annotations",view.to_csv(index=False).encode("utf-8"),
-                               file_name="filtered_trade_annotations.csv",mime="text/csv")
+            from python.historical_chart_replay import load_candles, load_annotations, build_replay_figure, available_trade_ids
+            from python.stage10_replay_engine import normalize_candles_ist, normalize_annotations_ist, synchronized_snapshot
+            candles = {
+                "4H": normalize_candles_ist(load_candles(pd.read_csv(file4))),
+                "15M": normalize_candles_ist(load_candles(pd.read_csv(file15))),
+                "1M": normalize_candles_ist(load_candles(pd.read_csv(file1))),
+            }
+            annotations = normalize_annotations_ist(load_annotations(pd.read_csv(annotation_file)))
+            min_time = max(df.timestamp.min() for df in candles.values())
+            max_time = min(df.timestamp.max() for df in candles.values())
+            one_minute = candles["1M"]
+            replay_times = one_minute[(one_minute.timestamp >= min_time) & (one_minute.timestamp <= max_time)].timestamp
+            if replay_times.empty:
+                st.error("The three uploaded timeframe files do not have an overlapping time range.")
+            else:
+                trade_options = ["ALL"] + available_trade_ids(annotations)
+                selected_trade = st.selectbox("Trade filter", trade_options)
+                selected_index = st.slider("Candle-by-candle replay · shared IST cursor", 0, len(replay_times)-1,
+                                            len(replay_times)-1, 1)
+                cursor = replay_times.iloc[selected_index]
+                st.metric("Replay time (IST)", cursor.strftime("%d-%b-%Y %H:%M"))
+                visible_candles, visible_annotations = synchronized_snapshot(candles, annotations, cursor)
+                if selected_trade != "ALL":
+                    visible_annotations = visible_annotations[visible_annotations.trade_id.astype(str) == selected_trade]
+                for timeframe in ["4H", "15M", "1M"]:
+                    st.subheader(f"{timeframe} chart")
+                    if visible_candles[timeframe].empty:
+                        st.info(f"No completed {timeframe} candle at this replay cursor.")
+                    else:
+                        fig = build_replay_figure(visible_candles[timeframe], visible_annotations, timeframe, selected_trade)
+                        fig.update_layout(title=f"{timeframe} · As of {cursor.strftime('%d-%b-%Y %H:%M')} IST")
+                        st.plotly_chart(fig, use_container_width=True, key=f"s10_{timeframe}_chart")
+                st.subheader("Visible annotations")
+                st.dataframe(visible_annotations.sort_values(["timestamp", "timeframe"]), use_container_width=True)
+                st.download_button("Download visible annotations (IST)", visible_annotations.to_csv(index=False).encode("utf-8"),
+                                   "visible_annotations_IST.csv", "text/csv")
         except Exception as exc:
-            st.error(f"Could not render replay: {exc}")
+            st.error(f"Replay could not be rendered: {exc}")
     else:
-        st.info("Upload at least one timeframe's candles and the annotation CSV to begin replay.")
-    st.download_button("Download annotation example CSV",(ROOT/"templates"/"historical_chart_annotations.csv").read_bytes(),
-                       file_name="historical_chart_annotations_example.csv",mime="text/csv")
+        st.info("Upload all three timeframe candle files and the annotation file to enable synchronized replay.")
+    st.download_button("Download chart annotation template",
+        (ROOT / "templates" / "historical_chart_annotations.csv").read_bytes(),
+        "historical_chart_annotations.csv", "text/csv")
 
 with tabs[1]:
-    st.subheader("Stage 9 — Integrated Historical Chart Analyzer")
-    st.write("Upload a CSV of manually reviewed historical trade annotations.")
-    template_path=ROOT/"templates"/"historical_trade_annotations.csv"
-    st.download_button("Download Stage 9 analysis template",template_path.read_bytes(),
-                       file_name="historical_trade_annotations.csv",mime="text/csv")
-    uploaded=st.file_uploader("Upload annotated historical trades (CSV)",type=["csv"],key="stage9_csv")
-    if uploaded is not None:
+    st.header("Historical Execution Ledger and Performance Report")
+    st.write("This simulator calculates results only from fills that you explicitly provide. It never invents entries, exits, quantity or costs.")
+    st.caption("Use one instrument and one P&L currency per ledger. Include actual fees; use actual fill prices that already reflect spread/slippage.")
+    st.download_button("Download execution ledger template",
+        (ROOT / "templates" / "historical_execution_ledger.csv").read_bytes(),
+        "historical_execution_ledger.csv", "text/csv")
+    ledger_file = st.file_uploader("Upload execution ledger CSV", type=["csv"], key="execution_ledger")
+    if ledger_file:
         try:
-            from python.historical_chart_analyzer import analyze_csv,summarize_results
-            with tempfile.NamedTemporaryFile(suffix=".csv",delete=False) as tmp:
-                tmp.write(uploaded.getvalue()); input_path=Path(tmp.name)
-            results=analyze_csv(input_path); summary=summarize_results(results)
-            c1,c2,c3,c4=st.columns(4)
-            c1.metric("Trades",summary["total"]); c2.metric("Sequence complete",summary["sequence_complete"])
-            c3.metric("No trade",summary["no_trade"]); c4.metric("Manual / invalid",summary["unspecified_or_manual"]+summary["invalid"])
-            frame=pd.DataFrame(results); st.dataframe(frame,use_container_width=True)
-            st.download_button("Download analysis results",frame.to_csv(index=False).encode("utf-8"),
-                               file_name="trading_bible_historical_analysis.csv",mime="text/csv")
-        except Exception as exc: st.error(f"Could not analyze CSV: {exc}")
+            from python.stage10_replay_engine import simulate_execution_ledger, performance_report
+            ledger = pd.read_csv(ledger_file)
+            result = simulate_execution_ledger(ledger)
+            report = performance_report(result)
+            a,b,c,d = st.columns(4)
+            a.metric("Closed / partial trades", report["trades"])
+            b.metric("Win rate", "—" if report["win_rate_pct"] is None else f'{report["win_rate_pct"]:.2f}%')
+            c.metric("Net P&L", f'{report["net_pnl"]:.4f}')
+            d.metric("Profit factor", "—" if report["profit_factor"] is None else f'{report["profit_factor"]:.3f}')
+            e,f,g = st.columns(3)
+            e.metric("Gross P&L", f'{report["gross_pnl"]:.4f}')
+            f.metric("Fees", f'{report["fees"]:.4f}')
+            g.metric("Max drawdown", "—" if report["max_drawdown"] is None else f'{report["max_drawdown"]:.4f}')
+            st.dataframe(result, use_container_width=True)
+            st.download_button("Download trade results", result.to_csv(index=False).encode("utf-8"),
+                               "historical_trade_results.csv", "text/csv")
+            st.caption("Metrics are in the ledger's price-value units. This is not account return or R-multiple reporting. Do not combine different instruments/currencies in one ledger.")
+        except Exception as exc:
+            st.error(f"Ledger could not be calculated: {exc}")
 
 with tabs[2]:
-    st.subheader("Book rule register")
-    a,b,c=st.columns(3)
-    a.metric("Source rules catalogued",len(RULES["rules"]))
-    b.metric("Validated rule modules",sum(x["status"]=="implemented_and_validated" for x in RULES["rules"]))
-    c.metric("Live order status","DISABLED")
+    st.header("Stage 9 — Integrated Historical Chart Analyzer")
+    template_path = ROOT / "templates" / "historical_trade_annotations.csv"
+    st.download_button("Download Stage 9 analysis template", template_path.read_bytes(),
+                       "historical_trade_annotations.csv", "text/csv")
+    uploaded = st.file_uploader("Upload manually reviewed historical trades CSV", type=["csv"], key="stage9_csv")
+    if uploaded:
+        try:
+            from python.historical_chart_analyzer import analyze_csv, summarize_results
+            with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
+                tmp.write(uploaded.getvalue()); input_path = Path(tmp.name)
+            results = analyze_csv(input_path); summary = summarize_results(results)
+            a,b,c,d = st.columns(4)
+            a.metric("Trades", summary["total"]); b.metric("Sequence complete", summary["sequence_complete"])
+            c.metric("No trade", summary["no_trade"]); d.metric("Manual / invalid", summary["unspecified_or_manual"] + summary["invalid"])
+            frame = pd.DataFrame(results); st.dataframe(frame, use_container_width=True)
+            st.download_button("Download Stage 9 results", frame.to_csv(index=False).encode("utf-8"),
+                               "trading_bible_historical_analysis.csv", "text/csv")
+        except Exception as exc:
+            st.error(f"Historical analysis failed: {exc}")
+
+with tabs[3]:
+    st.header("Book Rule Register")
+    a,b,c = st.columns(3)
+    a.metric("Rules catalogued", len(RULES["rules"]))
+    b.metric("Validated rule modules", sum(x["status"] == "implemented_and_validated" for x in RULES["rules"]))
+    c.metric("MT4 execution", "DISABLED")
     for topic in dict.fromkeys(r["topic"] for r in RULES["rules"]):
-        with st.expander(topic,expanded=False):
-            for rule in [x for x in RULES["rules"] if x["topic"]==topic]:
-                st.markdown(f"**{rule['id']}** · {rule['status']} · pages {rule['source_pages']}")
+        with st.expander(topic):
+            for rule in [x for x in RULES["rules"] if x["topic"] == topic]:
+                st.markdown(f'**{rule["id"]}** · {rule["status"]} · pages {rule["source_pages"]}')
                 st.write(rule["rule"])
-    st.error("NO LIVE SIGNALS — incomplete or manually annotated rules must not generate orders.")
+    st.error("NO LIVE SIGNALS OR ORDERS — source-derived rules and historical validation are not yet approved for execution.")
