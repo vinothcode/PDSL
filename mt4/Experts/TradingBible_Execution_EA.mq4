@@ -25,7 +25,7 @@ datetime g_lastM1=0;
 datetime g_lastSignal=0;
 datetime g_lastM15Bar=0;
 string   PREFIX="TB_";
-bool g_m15SweepPending[2],g_m15SetupReady[2];
+bool g_m15SweepPending[2],g_m15SetupReady[2],g_m15SetupConsumed[2];
 datetime g_m15SweepTime[2],g_m15ReadyTime[2];
 double g_m15ChochLevel[2],g_m15ZoneLow[2],g_m15ZoneHigh[2];
 datetime g_m15ZoneTime[2];
@@ -142,9 +142,11 @@ void DrawDashboard()
       pricing=(iClose(Symbol(),PERIOD_H4,1)<mid?"DISCOUNT":
                iClose(Symbol(),PERIOD_H4,1)>mid?"PREMIUM":"MIDPOINT");
    }
-   string buyState=(g_m15SetupReady[0]?"CHoCH + POI READY":
+   string buyState=(g_m15SetupReady[0] && g_m15SetupConsumed[0]?"SETUP TRADED - WAIT NEW SWEEP":
+                    g_m15SetupReady[0]?"CHoCH + POI READY":
                     g_m15SweepPending[0]?"BUY SWEEP RECORDED":"WAITING");
-   string sellState=(g_m15SetupReady[1]?"CHoCH + POI READY":
+   string sellState=(g_m15SetupReady[1] && g_m15SetupConsumed[1]?"SETUP TRADED - WAIT NEW SWEEP":
+                     g_m15SetupReady[1]?"CHoCH + POI READY":
                      g_m15SweepPending[1]?"SELL SWEEP RECORDED":"WAITING");
    string trade="NO OPEN TRADE";
    for(int i=OrdersTotal()-1;i>=0;i--)
@@ -220,7 +222,7 @@ bool LiquiditySweep(int tf,int direction)
 }
 void ResetM15State(int idx)
 {
-   g_m15SweepPending[idx]=false; g_m15SetupReady[idx]=false;
+   g_m15SweepPending[idx]=false; g_m15SetupReady[idx]=false; g_m15SetupConsumed[idx]=false;
    g_m15SweepTime[idx]=0; g_m15ReadyTime[idx]=0; g_m15ChochLevel[idx]=0;
    g_m15ZoneLow[idx]=0; g_m15ZoneHigh[idx]=0; g_m15ZoneTime[idx]=0;
 }
@@ -252,7 +254,8 @@ void ProcessM15Direction(int direction)
          g_m15SweepPending[idx]=true;
          g_m15SweepTime[idx]=closedBarTime;
          g_m15ChochLevel[idx]=(direction==1?sh:sl);
-         Diag(10);\n         double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));\n         DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
+         Diag(10);
+         double sweepPrice=(direction==1?iLow(Symbol(),PERIOD_M15,1):iHigh(Symbol(),PERIOD_M15,1));\n         DrawMarker(PREFIX+(direction==1?"BUY_SWEEP_":"SELL_SWEEP_")+IntegerToString((int)closedBarTime),closedBarTime,sweepPrice,direction==1?233:234,direction==1?clrAqua:clrOrange,"LIQUIDITY SWEEP");
       }
       else Diag(11);
       return; // Same-candle sweep + CHoCH is not accepted.
@@ -284,7 +287,7 @@ void UpdateM15StatesOnNewBar()
 bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
 {
    int idx=(direction==1?0:1);
-   if(!g_m15SetupReady[idx]) return(false);
+   if(!g_m15SetupReady[idx] || g_m15SetupConsumed[idx]) return(false);
    zlow=g_m15ZoneLow[idx]; zhigh=g_m15ZoneHigh[idx]; ztime=g_m15ZoneTime[idx];
    return(zhigh>zlow);
 }
@@ -298,9 +301,11 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
    bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
                               iLow(Symbol(),PERIOD_M1,1)<sl);
    if(!breakOK){Diag(21);return(false);}
-   Diag(20);\n   DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
+   Diag(20);
+   DrawMarker(PREFIX+"M1_BREAK_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iHigh(Symbol(),PERIOD_M1,1):iLow(Symbol(),PERIOD_M1,1),direction==1?233:234,direction==1?clrLime:clrTomato,"M1 STRUCTURE BREAK");
    if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)){Diag(23);return(false);}
-   Diag(22);\n   DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),direction==1?233:234,clrGold,"M1 POI RETEST");
+   Diag(22);
+   DrawMarker(PREFIX+"M1_RETEST_"+IntegerToString((int)iTime(Symbol(),PERIOD_M1,1)),iTime(Symbol(),PERIOD_M1,1),direction==1?iLow(Symbol(),PERIOD_M1,1):iHigh(Symbol(),PERIOD_M1,1),direction==1?233:234,clrGold,"M1 POI RETEST");
    if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
       {Diag(25);return(false);}
    Diag(24);
@@ -387,6 +392,29 @@ void ManageOpenTrades()
       // Exactly 2.5 pips is also explicitly left unmanaged.
    }
 }
+
+bool ValidateStops(int direction,double entry,double stop,double target,string &reason)
+{
+   double minDistance=MarketInfo(Symbol(),MODE_STOPLEVEL)*Point;
+   RefreshRates();
+   if(direction==1)
+   {
+      if(stop>=entry || target<=entry)
+      { reason="BUY SL/TP on wrong side of entry"; return(false); }
+      if((Bid-stop)<minDistance || (target-Bid)<minDistance)
+      { reason="BUY SL/TP inside broker stop level"; return(false); }
+   }
+   else
+   {
+      if(stop<=entry || target>=entry)
+      { reason="SELL SL/TP on wrong side of entry"; return(false); }
+      if((stop-Ask)<minDistance || (Ask-target)<minDistance)
+      { reason="SELL SL/TP inside broker stop level"; return(false); }
+   }
+   reason="";
+   return(true);
+}
+
 void TryEntry()
 {
    if(ManualNewsPause || HasPosition()) return;
@@ -405,20 +433,40 @@ void TryEntry()
       double maxLot=MarketInfo(Symbol(),MODE_MAXLOT);
       double step=MarketInfo(Symbol(),MODE_LOTSTEP);
       lots=MathMax(minLot,MathMin(maxLot,MathFloor(lots/step)*step));
-      e=NormalizeDouble(e,Digits); s=NormalizeDouble(s,Digits); t=NormalizeDouble(t,Digits);
+      RefreshRates();
+      e=NormalizeDouble((d==1?Ask:Bid),Digits);
+      s=NormalizeDouble(s,Digits); t=NormalizeDouble(t,Digits);
+      string stopReason="";
+      if(!ValidateStops(d,e,s,t,stopReason))
+      {
+         Print("TradingBible entry rejected before OrderSend. Direction=",d,
+               " Reason=",stopReason," Entry=",DoubleToString(e,Digits),
+               " SL=",DoubleToString(s,Digits)," TP=",DoubleToString(t,Digits),
+               " StopLevelPoints=",MarketInfo(Symbol(),MODE_STOPLEVEL));
+         return;
+      }
       int type=(d==1?OP_BUY:OP_SELL);
+      ResetLastError();
       int ticket=OrderSend(Symbol(),type,lots,e,SlippagePoints,s,t,
                            "TradingBible price-action",MagicNumber,0,
                            d==1?clrDodgerBlue:clrTomato);
       if(ticket>0)
       {
          g_lastSignal=sig;
+         g_m15SetupConsumed[d==1?0:1]=true;
          DrawHLine(PREFIX+"ENTRY",e,clrAqua,STYLE_SOLID);
          DrawHLine(PREFIX+"SL",s,clrRed,STYLE_SOLID);
          DrawHLine(PREFIX+"TP",t,clrLime,STYLE_SOLID);
          Print("TradingBible order opened. Direction=",d," Entry=",e," SL=",s," TP=",t);
       }
-      else Print("OrderSend failed. Error=",GetLastError());
+      else
+      {
+         int err=GetLastError();
+         Print("OrderSend failed. Error=",err,
+               " Direction=",d," Entry=",DoubleToString(e,Digits),
+               " SL=",DoubleToString(s,Digits)," TP=",DoubleToString(t,Digits),
+               " StopLevelPoints=",MarketInfo(Symbol(),MODE_STOPLEVEL));
+      }
       return;
    }
 }
@@ -434,6 +482,7 @@ int OnInit()
    ArrayInitialize(g_diag,0);
    ArrayInitialize(g_m15SweepPending,false);
    ArrayInitialize(g_m15SetupReady,false);
+   ArrayInitialize(g_m15SetupConsumed,false);
    g_lastM15Bar=iTime(Symbol(),PERIOD_M15,0);
    Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations. Diagnostics=",EnableDiagnostics);
    return(INIT_SUCCEEDED);
