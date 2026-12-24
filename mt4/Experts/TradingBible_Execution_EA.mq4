@@ -209,6 +209,7 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
       target=weakLow;
       if(target>=entry || stop<=entry){Diag(27);return(false);}
    }
+   Diag(26);
    Diag(16);
    return(true);
 }
