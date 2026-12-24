@@ -23,3 +23,7 @@ The Stage 8 EURUSD <2.5-pip / >2.5-pip examples remain EURUSD-only. Exactly 2.5 
 
 ## Execution safety
 Automatic detection remains disabled. MT4 execution remains disabled pending historical validation. The ledger report is a calculation of supplied historical fills, not proof that the strategy is profitable or validated.
+
+
+## Yahoo Finance FX pair catalogue
+Stage 9 and Stage 10 provide a searchable catalogue of currency pairs generated from a broad list of 40 fiat currency codes, together with commonly used FX pairs. Yahoo's FX ticker format is `BASEQUOTE=X` (for example, `EURUSD=X`). A custom pair may be entered as `EURUSD`, `EUR/USD` or `EURUSD=X`. The generated catalogue is a candidate list, not a guarantee that Yahoo lists every cross or provides every intraday interval for it. The app checks availability when the download is attempted and reports unavailable symbols/intervals; it does not substitute or fabricate candles. Gold futures remain separately available as `GC=F`.
