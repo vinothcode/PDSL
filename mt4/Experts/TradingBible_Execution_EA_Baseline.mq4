@@ -1,0 +1,332 @@
+//+------------------------------------------------------------------+
+//| TradingBible_Execution_EA.mq4                                     |
+//| Fully automatic price-action interpretation of the supplied book|
+//| No harmonic patterns and no indicator-based signals.             |
+//+------------------------------------------------------------------+
+#property strict
+
+input int    MagicNumber=241224;
+input double Lots=0.01;                 // software default; book gives no sizing rule
+input int    SlippagePoints=30;
+input int    PivotDepth=2;               // software interpretation, not a book parameter
+input int    ScanBars=180;
+input int    StopBufferPoints=30;        // software interpretation
+input int    MaxSpreadPoints=0;          // 0 = no extra spread gate
+input bool   ManualNewsPause=false;      // MT4 has no built-in reliable news calendar
+input bool   EnableLong=true;
+input bool   EnableShort=true;
+input bool   DrawObjects=true;
+input bool   EnableEURUSDManagement=true;
+input int    PartialClosePercent=20;
+input int    ManagementSlippage=30;
+input bool   EnableDiagnostics=true;     // logs rule pass/fail counts; does not alter entries
+
+datetime g_lastM1=0;
+datetime g_lastSignal=0;
+string   PREFIX="TB_";
+int g_diag[28];
+string g_diagNames[18]={
+ "H4 trend pass","H4 trend fail","H4 premium/discount pass","H4 premium/discount fail",
+ "H4 POI found","H4 POI missing","H4 POI touch pass","H4 POI touch fail",
+ "M15 pivots pass","M15 pivots fail","M15 liquidity sweep pass","M15 liquidity sweep fail",
+ "M15 CHoCH pass","M15 CHoCH fail","M15 POI found","M15 POI missing",
+ "M1 confirmation pass","M1 pivot data fail",
+ "H4 pivot data pass","H4 pivot data fail","M1 structure break pass","M1 structure break fail",
+ "M1 zone retest pass","M1 zone retest fail","M1 candle-zone overlap pass","M1 candle-zone overlap fail",
+ "Target/stop geometry pass","Target/stop geometry fail"
+};
+void Diag(int id){if(EnableDiagnostics && id>=0 && id<28) g_diag[id]++;}
+void PrintDiagSummary()
+{
+   if(!EnableDiagnostics) return;
+   Print("===== TradingBible diagnostic summary: ",Symbol()," =====");
+   for(int i=0;i<28;i++) Print(g_diagNames[i]," = ",g_diag[i]);
+   Print("===== End TradingBible diagnostic summary =====");
+}
+
+
+bool NewM1Bar()
+{
+   datetime t=iTime(Symbol(),PERIOD_M1,0);
+   if(t<=0 || t==g_lastM1) return(false);
+   g_lastM1=t; return(true);
+}
+double PipSize()
+{
+   if(Digits==3 || Digits==5) return(Point*10.0);
+   return(Point);
+}
+bool HasPosition()
+{
+   for(int i=OrdersTotal()-1;i>=0;i--)
+      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES))
+         if(OrderSymbol()==Symbol() && OrderMagicNumber()==MagicNumber &&
+            (OrderType()==OP_BUY || OrderType()==OP_SELL)) return(true);
+   return(false);
+}
+bool PivotHigh(int tf,int sh,int depth)
+{
+   double v=iHigh(Symbol(),tf,sh);
+   if(v<=0) return(false);
+   for(int k=1;k<=depth;k++)
+      if(iHigh(Symbol(),tf,sh-k)>=v || iHigh(Symbol(),tf,sh+k)>v) return(false);
+   return(true);
+}
+bool PivotLow(int tf,int sh,int depth)
+{
+   double v=iLow(Symbol(),tf,sh);
+   if(v<=0) return(false);
+   for(int k=1;k<=depth;k++)
+      if(iLow(Symbol(),tf,sh-k)<=v || iLow(Symbol(),tf,sh+k)<v) return(false);
+   return(true);
+}
+bool GetTwoPivots(int tf,bool highs,double &latest,double &previous,int &latestShift)
+{
+   int found=0; latest=0; previous=0; latestShift=-1;
+   for(int sh=PivotDepth+1;sh<ScanBars;sh++)
+   {
+      bool ok=highs?PivotHigh(tf,sh,PivotDepth):PivotLow(tf,sh,PivotDepth);
+      if(!ok) continue;
+      double p=highs?iHigh(Symbol(),tf,sh):iLow(Symbol(),tf,sh);
+      if(found==0){latest=p;latestShift=sh;found++;}
+      else {previous=p;found++;break;}
+   }
+   return(found>=2);
+}
+int StructureTrend(int tf)
+{
+   double h1,h2,l1,l2; int hs,ls;
+   if(!GetTwoPivots(tf,true,h1,h2,hs) || !GetTwoPivots(tf,false,l1,l2,ls)) return(0);
+   if(h1>h2 && l1>l2) return(1);
+   if(h1<h2 && l1<l2) return(-1);
+   return(0);
+}
+void DrawHLine(string name,double price,color clr,int style=STYLE_DOT)
+{
+   if(!DrawObjects) return;
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_HLINE,0,0,price);
+   ObjectSetDouble(0,name,OBJPROP_PRICE1,price);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_STYLE,style);
+}
+void DrawZone(string name,double zlow,double zhigh,datetime ztime,bool valid,color clr)
+{
+   if(!DrawObjects || !valid || zhigh<=zlow) return;
+   datetime t2=TimeCurrent()+PeriodSeconds(PERIOD_H4)*20;
+   if(ObjectFind(0,name)<0) ObjectCreate(0,name,OBJ_RECTANGLE,0,ztime,zhigh,t2,zlow);
+   else {ObjectMove(0,name,0,ztime,zhigh);ObjectMove(0,name,1,t2,zlow);}
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
+   ObjectSetInteger(0,name,OBJPROP_BACK,true);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
+}
+bool FindLastOpposingZone(int tf,int direction,int maxBars,
+                          double &zlow,double &zhigh,datetime &ztime)
+{
+   zlow=0; zhigh=0; ztime=0;
+   for(int sh=2;sh<=maxBars;sh++)
+   {
+      double o=iOpen(Symbol(),tf,sh), c=iClose(Symbol(),tf,sh);
+      if((direction==1 && c<o) || (direction==-1 && c>o))
+      {
+         zlow=(direction==1?iLow(Symbol(),tf,sh):MathMin(o,c));
+         zhigh=(direction==1?MathMax(o,c):iHigh(Symbol(),tf,sh));
+         ztime=iTime(Symbol(),tf,sh);
+         return(zhigh>zlow);
+      }
+   }
+   return(false);
+}
+bool ZoneTouched(int tf,double zlow,double zhigh,bool valid,int fromShift,int toShift)
+{
+   if(!valid || zhigh<=zlow) return(false);
+   for(int sh=fromShift;sh>=toShift;sh--)
+      if(iLow(Symbol(),tf,sh)<=zhigh && iHigh(Symbol(),tf,sh)>=zlow) return(true);
+   return(false);
+}
+bool LiquiditySweep(int tf,int direction)
+{
+   // Mechanical interpretation: sweep recent equal/clustered swing level and close back inside.
+   double level=0; int count=0;
+   for(int sh=3;sh<MathMin(ScanBars,45);sh++)
+   {
+      if(direction==1 && PivotLow(tf,sh,PivotDepth))
+      { level=iLow(Symbol(),tf,sh); count++; if(count==2) break; }
+      if(direction==-1 && PivotHigh(tf,sh,PivotDepth))
+      { level=iHigh(Symbol(),tf,sh); count++; if(count==2) break; }
+   }
+   if(count<2 || level<=0) return(false);
+   double tol=2*Point;
+   if(direction==1)
+      return(iLow(Symbol(),tf,1)<level-tol && iClose(Symbol(),tf,1)>level);
+   return(iHigh(Symbol(),tf,1)>level+tol && iClose(Symbol(),tf,1)<level);
+}
+bool M15Setup(int direction,double &zlow,double &zhigh,datetime &ztime)
+{
+   double sh,ph,sl,pl; int hs,ls;
+   if(!GetTwoPivots(PERIOD_M15,true,sh,ph,hs) ||
+      !GetTwoPivots(PERIOD_M15,false,sl,pl,ls)){Diag(9);return(false);}
+   Diag(8);
+   if(!LiquiditySweep(PERIOD_M15,direction)){Diag(11);return(false);}
+   Diag(10);
+   bool choch=(direction==1?iClose(Symbol(),PERIOD_M15,1)>sh:
+                              iClose(Symbol(),PERIOD_M15,1)<sl);
+   if(!choch){Diag(13);return(false);}
+   Diag(12);
+   if(!FindLastOpposingZone(PERIOD_M15,direction,35,zlow,zhigh,ztime)){Diag(15);return(false);}
+   Diag(14);
+   DrawZone(PREFIX+"M15_POI",zlow,zhigh,ztime,true,
+            direction==1?clrDeepSkyBlue:clrTomato);
+   return(true);
+}
+bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
+                double &entry,double &stop,double &target)
+{
+   double sh,ph,sl,pl; int hs,ls;
+   if(!GetTwoPivots(PERIOD_M1,true,sh,ph,hs) ||
+      !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)){Diag(17);return(false);}
+   bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
+                              iLow(Symbol(),PERIOD_M1,1)<sl);
+   if(!breakOK){Diag(21);return(false);}
+   Diag(20);
+   if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)){Diag(23);return(false);}
+   Diag(22);
+   if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
+      {Diag(25);return(false);}
+   Diag(24);
+   entry=(direction==1?Ask:Bid);
+   stop=(direction==1?zlow-StopBufferPoints*Point:
+                       zhigh+StopBufferPoints*Point);
+   double weakHigh,prevHigh,weakLow,prevLow; int a,b;
+   if(direction==1)
+   {
+      if(!GetTwoPivots(PERIOD_M15,true,weakHigh,prevHigh,a)){Diag(27);return(false);}
+      target=weakHigh;
+      if(target<=entry || stop>=entry){Diag(27);return(false);}
+   }
+   else
+   {
+      if(!GetTwoPivots(PERIOD_M15,false,weakLow,prevLow,b)){Diag(27);return(false);}
+      target=weakLow;
+      if(target>=entry || stop<=entry){Diag(27);return(false);}
+   }
+   Diag(26);
+   Diag(16);
+   return(true);
+}
+bool BuildSignal(int direction,double &entry,double &sl,double &tp)
+{
+   if(StructureTrend(PERIOD_H4)!=direction){Diag(1);return(false);}
+   Diag(0);
+   double hh,ph,ll,pl; int hs,ls;
+   if(!GetTwoPivots(PERIOD_H4,true,hh,ph,hs) ||
+      !GetTwoPivots(PERIOD_H4,false,ll,pl,ls)){Diag(19);return(false);}
+   Diag(18);
+   double mid=(hh+ll)/2.0;
+   double price=iClose(Symbol(),PERIOD_H4,1);
+   if((direction==1 && price>=mid) || (direction==-1 && price<=mid)){Diag(3);return(false);}
+   Diag(2);
+   double h4low,h4high; datetime h4time;
+   bool h4valid=FindLastOpposingZone(PERIOD_H4,direction,45,h4low,h4high,h4time);
+   if(!h4valid){Diag(5);return(false);}
+   Diag(4);
+   if(!ZoneTouched(PERIOD_H4,h4low,h4high,h4valid,8,1)){Diag(7);return(false);}
+   Diag(6);
+   DrawZone(PREFIX+"H4_POI",h4low,h4high,h4time,h4valid,
+            direction==1?clrDodgerBlue:clrIndianRed);
+   DrawHLine(PREFIX+"H4_MID",mid,clrGold,STYLE_DASH);
+   double m15low,m15high; datetime m15time;
+   bool m15valid=M15Setup(direction,m15low,m15high,m15time);
+   if(!m15valid) return(false);
+   if(!M1Confirm(direction,m15low,m15high,m15valid,entry,sl,tp)) return(false);
+   return(true);
+}
+void ManageOpenTrades()
+{
+   if(!EnableEURUSDManagement || StringFind(Symbol(),"EURUSD")<0) return;
+   for(int i=OrdersTotal()-1;i>=0;i--)
+   {
+      if(!OrderSelect(i,SELECT_BY_POS,MODE_TRADES)) continue;
+      if(OrderSymbol()!=Symbol() || OrderMagicNumber()!=MagicNumber) continue;
+      if(OrderType()!=OP_BUY && OrderType()!=OP_SELL) continue;
+      double risk=MathAbs(OrderOpenPrice()-OrderStopLoss());
+      if(risk<=0) continue;
+      double pips=risk/PipSize();
+      if(pips<2.5)
+      {
+         double trigger=(OrderType()==OP_BUY?OrderOpenPrice()+4.0*risk:
+                                              OrderOpenPrice()-4.0*risk);
+         bool reached=(OrderType()==OP_BUY?Bid>=trigger:Ask<=trigger);
+         string gv="TB_PC_"+IntegerToString(OrderTicket());
+         if(reached && !GlobalVariableCheck(gv))
+         {
+            double closeLots=OrderLots()*PartialClosePercent/100.0;
+            double minLot=MarketInfo(Symbol(),MODE_MINLOT);
+            double step=MarketInfo(Symbol(),MODE_LOTSTEP);
+            closeLots=MathFloor(closeLots/step)*step;
+            if(closeLots>=minLot && closeLots<OrderLots())
+            {
+               if(OrderClose(OrderTicket(),closeLots,
+                  OrderType()==OP_BUY?Bid:Ask,ManagementSlippage,clrViolet))
+                  GlobalVariableSet(gv,1);
+            }
+         }
+      }
+      // >2.5 pips: break of first opposing 1M POI is not yet reliably
+      // machine-defined by the book; therefore this version does not guess.
+      // Exactly 2.5 pips is also explicitly left unmanaged.
+   }
+}
+void TryEntry()
+{
+   if(ManualNewsPause || HasPosition()) return;
+   if(MaxSpreadPoints>0 && (Ask-Bid)/Point>MaxSpreadPoints) return;
+   double e,s,t;
+   int dirs[2]={1,-1};
+   for(int k=0;k<2;k++)
+   {
+      int d=dirs[k];
+      if((d==1 && !EnableLong) || (d==-1 && !EnableShort)) continue;
+      if(!BuildSignal(d,e,s,t)) continue;
+      datetime sig=iTime(Symbol(),PERIOD_M1,1);
+      if(sig==g_lastSignal) return;
+      double lots=Lots;
+      double minLot=MarketInfo(Symbol(),MODE_MINLOT);
+      double maxLot=MarketInfo(Symbol(),MODE_MAXLOT);
+      double step=MarketInfo(Symbol(),MODE_LOTSTEP);
+      lots=MathMax(minLot,MathMin(maxLot,MathFloor(lots/step)*step));
+      e=NormalizeDouble(e,Digits); s=NormalizeDouble(s,Digits); t=NormalizeDouble(t,Digits);
+      int type=(d==1?OP_BUY:OP_SELL);
+      int ticket=OrderSend(Symbol(),type,lots,e,SlippagePoints,s,t,
+                           "TradingBible price-action",MagicNumber,0,
+                           d==1?clrDodgerBlue:clrTomato);
+      if(ticket>0)
+      {
+         g_lastSignal=sig;
+         DrawHLine(PREFIX+"ENTRY",e,clrAqua,STYLE_SOLID);
+         DrawHLine(PREFIX+"SL",s,clrRed,STYLE_SOLID);
+         DrawHLine(PREFIX+"TP",t,clrLime,STYLE_SOLID);
+         Print("TradingBible order opened. Direction=",d," Entry=",e," SL=",s," TP=",t);
+      }
+      else Print("OrderSend failed. Error=",GetLastError());
+      return;
+   }
+}
+void OnDeinit(const int reason)
+{
+   PrintDiagSummary();
+}
+int OnInit()
+{
+   if(Period()!=PERIOD_M1)
+      Print("NOTICE: Attach/run on M1. EA reads closed M1, M15 and H4 candles.");
+   if(PivotDepth<1 || Lots<=0 || ScanBars<30) return(INIT_PARAMETERS_INCORRECT);
+   ArrayInitialize(g_diag,0);
+   Print("TradingBible EA initialized. Harmonic patterns: DISABLED. All automatic thresholds are documented software interpretations. Diagnostics=",EnableDiagnostics);
+   return(INIT_SUCCEEDED);
+}
+void OnTick()
+{
+   ManageOpenTrades();
+   if(NewM1Bar()) TryEntry();
+}
+//+------------------------------------------------------------------+
