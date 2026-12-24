@@ -6,7 +6,7 @@ This EA is a first automatic MT4 implementation of the Trading Bible price-actio
 ## Book-derived sequence
 - H4 trend and premium/discount context.
 - H4 supply/demand POI touch.
-- M15 liquidity sweep and CHoCH, with a causative POI.
+- M15 liquidity sweep is recorded first; CHoCH must close beyond the stored structure level on a later M15 candle, followed by a causative POI.
 - M1 execution structure break and POI retest.
 - Target is the identified weak/targeted M15 swing.
 - H4/M15 structure breaks use candle closes; M1 execution break can use a wick.
@@ -18,7 +18,8 @@ This EA is a first automatic MT4 implementation of the Trading Bible price-actio
 - Premium/discount uses the midpoint of the latest confirmed H4 pivot high/low.
 - The POI is the last opposing candle found before the detected impulse context.
 - Liquidity sweep is approximated by a wick beyond the second recent pivot level and a close back inside; a small 2-point tolerance is coded.
-- CHoCH is approximated by a closed M15 candle beyond the latest opposing pivot; M1 uses a wick break.
+- M15 is now processed once per newly opened M15 bar. A sweep candle stores the relevant swing level; a later closed M15 candle must break that level for CHoCH. Same-candle sweep + CHoCH is rejected. The pending sweep and confirmed setup expire after eight M15 bars. This sequencing/window is a software interpretation, not a numeric rule from the book.
+- M1 uses a wick break.
 - M1 POI revisit is a mechanical retest proxy, not a fully modelled S2D/D2S state machine.
 - Stop is placed beyond the M15 execution POI boundary by `StopBufferPoints`. The book does not specify universal stop placement.
 - Fixed lots default to 0.01. The book does not specify position sizing.
@@ -43,6 +44,11 @@ This EA is a first automatic MT4 implementation of the Trading Bible price-actio
 ## Inputs to review before testing
 - Lots, PivotDepth, ScanBars, StopBufferPoints, spread gate, long/short enable.
 - Test each symbol separately. The EURUSD-specific management must not be generalized to Gold or other symbols.
+
+## Sequential-confirmation revision
+- The original implementation is preserved at `mt4/Experts/TradingBible_Execution_EA_Baseline.mq4`.
+- The active `TradingBible_Execution_EA.mq4` now uses a sequential M15 state machine. M15 sweep/CHoCH counters are counted on M15-bar processing, rather than repeatedly on every M1 bar.
+- H4 context, POI selection, M1 break/retest, stop/target construction, lot sizing and EURUSD management have not intentionally been loosened or changed in this revision.
 
 ## Validation status
 This source has not been compiled in MetaEditor or run in OctaFX MT4 Strategy Tester from this development environment. Compile first, resolve any broker/build-specific diagnostics, then run visual and non-visual tests and inspect the Journal and report. This is a software interpretation prototype, not proof of profitability.
