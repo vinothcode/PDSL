@@ -24,20 +24,23 @@ input bool   EnableDiagnostics=true;     // logs rule pass/fail counts; does not
 datetime g_lastM1=0;
 datetime g_lastSignal=0;
 string   PREFIX="TB_";
-int g_diag[18];
+int g_diag[28];
 string g_diagNames[18]={
  "H4 trend pass","H4 trend fail","H4 premium/discount pass","H4 premium/discount fail",
  "H4 POI found","H4 POI missing","H4 POI touch pass","H4 POI touch fail",
  "M15 pivots pass","M15 pivots fail","M15 liquidity sweep pass","M15 liquidity sweep fail",
  "M15 CHoCH pass","M15 CHoCH fail","M15 POI found","M15 POI missing",
- "M1 confirmation pass","M1 confirmation fail"
+ "M1 confirmation pass","M1 pivot data fail",
+ "H4 pivot data pass","H4 pivot data fail","M1 structure break pass","M1 structure break fail",
+ "M1 zone retest pass","M1 zone retest fail","M1 candle-zone overlap pass","M1 candle-zone overlap fail",
+ "Target/stop geometry pass","Target/stop geometry fail"
 };
-void Diag(int id){if(EnableDiagnostics && id>=0 && id<18) g_diag[id]++;}
+void Diag(int id){if(EnableDiagnostics && id>=0 && id<28) g_diag[id]++;}
 void PrintDiagSummary()
 {
    if(!EnableDiagnostics) return;
    Print("===== TradingBible diagnostic summary: ",Symbol()," =====");
-   for(int i=0;i<18;i++) Print(g_diagNames[i]," = ",g_diag[i]);
+   for(int i=0;i<28;i++) Print(g_diagNames[i]," = ",g_diag[i]);
    Print("===== End TradingBible diagnostic summary =====");
 }
 
@@ -183,24 +186,28 @@ bool M1Confirm(int direction,double zlow,double zhigh,bool zoneValid,
       !GetTwoPivots(PERIOD_M1,false,sl,pl,ls)){Diag(17);return(false);}
    bool breakOK=(direction==1?iHigh(Symbol(),PERIOD_M1,1)>sh:
                               iLow(Symbol(),PERIOD_M1,1)<sl);
-   if(!breakOK || !ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)) return(false);
+   if(!breakOK){Diag(21);return(false);}
+   Diag(20);
+   if(!ZoneTouched(PERIOD_M1,zlow,zhigh,zoneValid,5,1)){Diag(23);return(false);}
+   Diag(22);
    if(iLow(Symbol(),PERIOD_M1,1)>zhigh || iHigh(Symbol(),PERIOD_M1,1)<zlow)
-      return(false);
+      {Diag(25);return(false);}
+   Diag(24);
    entry=(direction==1?Ask:Bid);
    stop=(direction==1?zlow-StopBufferPoints*Point:
                        zhigh+StopBufferPoints*Point);
    double weakHigh,prevHigh,weakLow,prevLow; int a,b;
    if(direction==1)
    {
-      if(!GetTwoPivots(PERIOD_M15,true,weakHigh,prevHigh,a)) return(false);
+      if(!GetTwoPivots(PERIOD_M15,true,weakHigh,prevHigh,a)){Diag(27);return(false);}
       target=weakHigh;
-      if(target<=entry || stop>=entry) return(false);
+      if(target<=entry || stop>=entry){Diag(27);return(false);}
    }
    else
    {
-      if(!GetTwoPivots(PERIOD_M15,false,weakLow,prevLow,b)) return(false);
+      if(!GetTwoPivots(PERIOD_M15,false,weakLow,prevLow,b)){Diag(27);return(false);}
       target=weakLow;
-      if(target>=entry || stop<=entry) return(false);
+      if(target>=entry || stop<=entry){Diag(27);return(false);}
    }
    Diag(16);
    return(true);
@@ -211,7 +218,8 @@ bool BuildSignal(int direction,double &entry,double &sl,double &tp)
    Diag(0);
    double hh,ph,ll,pl; int hs,ls;
    if(!GetTwoPivots(PERIOD_H4,true,hh,ph,hs) ||
-      !GetTwoPivots(PERIOD_H4,false,ll,pl,ls)) return(false);
+      !GetTwoPivots(PERIOD_H4,false,ll,pl,ls)){Diag(19);return(false);}
+   Diag(18);
    double mid=(hh+ll)/2.0;
    double price=iClose(Symbol(),PERIOD_H4,1);
    if((direction==1 && price>=mid) || (direction==-1 && price<=mid)){Diag(3);return(false);}
