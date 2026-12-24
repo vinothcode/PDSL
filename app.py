@@ -124,11 +124,47 @@ with tabs[1]:
             st.error(f"Ledger could not be calculated: {exc}")
 
 with tabs[2]:
-    st.header("Stage 9 — Integrated Historical Chart Analyzer")
+    st.header("Stage 9 — Yahoo Historical Chart Review and Analyzer")
+    st.write("Use Yahoo Finance candles to review historical price action, then record the book-defined facts for Stage 9. Yahoo candles do not automatically establish BOS, POI, inducement, CHoCH, flip or entry conditions.")
+    s9_asset = st.selectbox("Stage 9 Yahoo instrument", ["EURUSD", "GOLD_FUTURES"], format_func=lambda x: "EUR/USD (EURUSD=X)" if x == "EURUSD" else "Gold futures (GC=F)", key="s9_asset")
+    if st.button("Download Yahoo history for Stage 9", key="s9_download"):
+        try:
+            with st.spinner("Downloading Yahoo historical candles..."):
+                s9_data, s9_info = download_yahoo_timeframes(s9_asset)
+            st.session_state["s9_yahoo_candles"] = s9_data
+            st.session_state["s9_yahoo_info"] = s9_info
+            st.session_state["s9_yahoo_asset"] = s9_asset
+            st.success("Historical candles loaded for manual review.")
+        except Exception as exc:
+            st.error(f"Yahoo historical download failed: {exc}")
+    if "s9_yahoo_candles" in st.session_state:
+        st.caption(f"Loaded instrument: {st.session_state['s9_yahoo_asset']} · All chart timestamps in IST")
+        for tf, detail in st.session_state["s9_yahoo_info"].items():
+            st.write(f"- {tf}: {detail}")
+        from python.historical_chart_replay import build_replay_figure
+        s9_candles = st.session_state["s9_yahoo_candles"]
+        for tf in ["4H", "15M", "1M"]:
+            st.subheader(f"{tf} historical price chart")
+            st.plotly_chart(build_replay_figure(s9_candles[tf], empty_annotations(), tf),
+                            use_container_width=True, key=f"s9_{tf}_chart")
+        st.warning("Yahoo's 1M history is short (requested 7 days); 15M is requested for 60 days. Stage 9's 1M sequence review can only be completed where 1M candles are available. Missing history must not be reconstructed or guessed.")
     template_path = ROOT / "templates" / "historical_trade_annotations.csv"
     st.download_button("Download Stage 9 analysis template", template_path.read_bytes(),
                        "historical_trade_annotations.csv", "text/csv")
-    uploaded = st.file_uploader("Upload manually reviewed historical trades CSV", type=["csv"], key="stage9_csv")
+    if "s9_yahoo_candles" in st.session_state:
+        if st.button("Create blank Stage 9 review rows from Yahoo dates", key="s9_template_dates"):
+            dates = sorted(pd.to_datetime(st.session_state["s9_yahoo_candles"]["15M"]["timestamp"]).dt.strftime("%Y-%m-%d").unique())
+            header = pd.read_csv(template_path, nrows=0).columns.tolist()
+            skeleton = pd.DataFrame([{c: "" for c in header} for _ in dates])
+            skeleton["trade_id"] = [f"REVIEW-{day}" for day in dates]
+            skeleton["date"] = dates
+            skeleton["instrument"] = st.session_state["s9_yahoo_asset"]
+            st.session_state["s9_review_template"] = skeleton
+        if "s9_review_template" in st.session_state:
+            st.dataframe(st.session_state["s9_review_template"], use_container_width=True)
+            st.download_button("Download blank historical review rows", st.session_state["s9_review_template"].to_csv(index=False).encode("utf-8"), "stage9_yahoo_review_template.csv", "text/csv")
+            st.caption("These are blank review rows, not detected trades or signals. Fill them only after manually reviewing the charts against the book.")
+    uploaded = st.file_uploader("Upload completed manually reviewed historical trades CSV", type=["csv"], key="stage9_csv")
     if uploaded:
         try:
             from python.historical_chart_analyzer import analyze_csv, summarize_results
